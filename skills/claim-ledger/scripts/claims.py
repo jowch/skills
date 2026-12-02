@@ -43,7 +43,7 @@ Rules enforced by `check` on live rows:
     evidence the superseded row did not: the data that suggested a hypothesis
     cannot confirm it
   * the committed ledger is a prefix of the working one: history is appended to,
-    never edited (skipped when the file is not tracked by git)
+    never edited (skipped where git is unavailable or does not track the file)
   * no cell starts with a spreadsheet formula character
 
 Adapted from pstack's `show-me-your-work`, whose append-only TSV, supersede rule
@@ -51,6 +51,7 @@ and formula escaping this follows.
 """
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -138,10 +139,19 @@ def evidence_ok(token, base):
 
 
 def git_history_problem(path):
-    """Return a problem string if the committed ledger is not a prefix of this one."""
+    """Return a problem string if the committed ledger is not a prefix of this one.
+
+    No git, or a ledger git does not track, means there is nothing to compare
+    against, so the history check is skipped rather than failed.
+    """
+    if not shutil.which("git"):
+        return None
     d = str(path.parent) or "."
-    tracked = subprocess.run(["git", "-C", d, "ls-files", "--error-unmatch", path.name],
-                             capture_output=True, text=True)
+    try:
+        tracked = subprocess.run(["git", "-C", d, "ls-files", "--error-unmatch", path.name],
+                                 capture_output=True, text=True)
+    except OSError:
+        return None
     if tracked.returncode != 0:
         return None  # untracked, or not a git repo: nothing to compare against
     rel = subprocess.run(["git", "-C", d, "ls-files", "--full-name", path.name],

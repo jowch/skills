@@ -48,6 +48,7 @@ def row(**kw):
 
 
 def run(args, **kw):
+    """Run a script under this interpreter. `env=` overrides the environment."""
     return subprocess.run([sys.executable, *[str(a) for a in args]],
                           capture_output=True, text=True, **kw)
 
@@ -166,6 +167,17 @@ class TestClaims(unittest.TestCase):
             fh.write("\t".join(row(id="c2", supersedes="c1")) + "\n")
         r = run([CLAIMS, "check", p])
         self.assertEqual(r.returncode, 0, r.stdout)
+
+    def test_check_works_without_git_on_path(self):
+        """The history check is a bonus; its absence must not break validation."""
+        p = self.git_ledger()
+        env = dict(os.environ, PATH="/nonexistent")
+        r = run([CLAIMS, "check", p], env=env)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("PASS", r.stdout)
+        # ... and with git present the same ledger is still history-checked
+        p.write_text(p.read_text().replace("causal", "descriptive", 1))
+        self.assertNotEqual(run([CLAIMS, "check", p]).returncode, 0)
 
     def test_editing_a_committed_row_in_place_fails(self):
         p = self.git_ledger()
