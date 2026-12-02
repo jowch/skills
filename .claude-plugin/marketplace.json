@@ -1,0 +1,14 @@
+{
+  "name": "jowch-skills",
+  "owner": {
+    "name": "Jonathan Chen"
+  },
+  "description": "Claude Code skills for scientific research.",
+  "plugins": [
+    {
+      "name": "research-skills",
+      "source": "./",
+      "description": "Verification strategy, claim ledger and correction skills for scientific research projects."
+    }
+  ]
+}

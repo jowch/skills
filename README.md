@@ -11,6 +11,16 @@ Claude Code skills for scientific research.
 
 ## Install
 
+In Claude Code, as a plugin:
+
+```
+/plugin install research-skills --marketplace jowch/skills
+# Claude Code before 2.1.275: /plugin marketplace add jowch/skills
+#                             /plugin install research-skills@jowch-skills
+```
+
+Or with the `skills` CLI:
+
 ```bash
 npx skills add jowch/skills
 # or a single skill
@@ -24,7 +34,8 @@ python3 -m unittest discover -s tests -v
 ```
 
 Requires Pillow. Vector-figure tests also need `poppler-utils` and ImageMagick or
-librsvg, and skip without them.
+librsvg, and skip without them. The plugin-manifest test also runs `claude plugin
+validate` when the `claude` CLI is installed.
 
 ## License
 
