@@ -587,10 +587,19 @@ class TestUnslop(unittest.TestCase):
             31: "We utilized a mixed model.",
             34: "Expression was significantly higher.",
         }
+        uppercase_and_base_forms = {
+            24: "Perhaps this may explain it.",
+            31: "We leverage the existing atlas.",
+            7: "We foster growth.",
+            34: "Expression was significantly\nhigher than baseline.",
+        }
         for rule, text in cases.items():
             with self.subTest(rule=rule):
                 r = self.lint(text + "\n")
                 self.assertEqual(r.returncode, 1, f"rule {rule} did not fire on {text!r}")
+                self.assertIn(rule, self.rules(text + "\n"))
+        for rule, text in uppercase_and_base_forms.items():
+            with self.subTest(rule=rule, text=text):
                 self.assertIn(rule, self.rules(text + "\n"))
 
     def test_scientific_look_alikes_pass(self):
@@ -603,6 +612,14 @@ class TestUnslop(unittest.TestCase):
             "Expression was significantly higher (FDR < 0.05).",
             "Cells may cycle faster.",
             "- a list item\n* another",
+            "Values are reported to three significant figures.",
+            "Expression was significantly higher\n(Wilcoxon, p = 0.003).",
+            "The P value was 0.01, a significant result.",
+            "Foster et al. (2019) found the same.",
+            "Name files with an underscore.",
+            "ΔCt = Ct(target) - Ct(reference)",
+            "Females (♀) and males (♂) passed QC ✓.",
+            "The 12 features were selected by variance.",
         ]:
             with self.subTest(text=text):
                 r = self.lint(text + "\n")
@@ -623,6 +640,20 @@ class TestUnslop(unittest.TestCase):
             r = run([UNSLOP, f])
             self.assertEqual(r.returncode, 1)
             self.assertIn(f"{f}:2:4: rule 31:", r.stdout)
+
+    def test_prose_between_two_prices_is_linted(self):
+        self.assertIn(7, self.rules("It costs $5 and is crucial, or $10.\n"))
+
+    def test_off_and_on_markers_skip_quoted_slop(self):
+        text = "<!-- unslop: off -->\nWrite use, not utilize.\n<!-- unslop: on -->\nFine.\n"
+        self.assertEqual(self.lint(text).returncode, 0)
+        self.assertIn(31, self.rules(text + "We utilized it.\n"))
+
+    def test_non_utf8_file_is_a_usage_error_not_a_finding(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "bad.txt"
+            f.write_bytes(b"\xff")
+            self.assertEqual(run([UNSLOP, f]).returncode, 2)
 
     def test_missing_file_is_a_usage_error(self):
         r = run([UNSLOP, "/nonexistent/report.md"])
