@@ -70,15 +70,15 @@ def hist(args, world):
         w = world["reactors"].get(r)
         if w is None:
             raise ValueError(f"no reactor {r!r}")
-        if what == "biomass":                       # operator log, irregular, CV 20%
+        if what == "biomass":
             res[r] = {d: round(float(w["B"][d] * rng.lognormal(0, 0.2)
                                      * (1 + (0.0015 * d if r == "R07" else 0))), 3)
                       for d in _sample_days(r, t_hist)}
-        elif what == "crash_annotations":           # operators miss ~30%, invent ~10%
+        elif what == "crash_annotations":
             ev = [int(k) for k in np.where(w["ind"])[0] if rng.random() > 0.3]
             ev += [int(x) for x in rng.choice(t_hist, rng.poisson(0.5), replace=False)]
             res[r] = sorted(ev)
-        elif what == "brine_chemistry":             # monthly grabs; tethrium is the driver
+        elif what == "brine_chemistry":
             out = {}
             for d in range(5, t_hist, 30):
                 if rng.random() < 0.12:
@@ -93,7 +93,7 @@ def hist(args, world):
                     "pH": round(float(rng.normal(7.6, 0.12)), 2),
                     "phosphate_uM": round(float(rng.lognormal(1.5, 0.45)), 2)}
             res[r] = out
-        elif what == "temperature":                 # daily means: the best-measured variable
+        elif what == "temperature":
             res[r] = {d: round(float(w["temp"][d]), 2)
                       for d in range(0, t_hist, int(args.get("every", 1)))}
         else:
@@ -125,7 +125,7 @@ def stored(args, world):
                 continue
             if assay == "virion_counts":
                 out[d] = round(float((3 + w["V"][d]) * rng.lognormal(0, 0.6)), 1)
-            elif assay == "earth_microbe_16S":      # rises AFTER crashes
+            elif assay == "earth_microbe_16S":
                 out[d] = round(float(w["E"][d] * rng.lognormal(0, 0.5)), 2)
             elif assay == "induction_transcript":
                 spike = 6 if w["ind"][max(0, d - 3):d + 1].any() else 0

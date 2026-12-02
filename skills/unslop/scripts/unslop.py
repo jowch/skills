@@ -42,7 +42,6 @@ RULES = [
                     r"\bleverage (?=(?:the|our|this|these|that|a|an|its|their|existing)\b)", I),
      'use the plain word: "use"'),
 ]
-# The foster alternative must not match the surname in a citation.
 FOSTER_SURNAME = re.compile(r"^Foster")
 HEDGE = re.compile(r"\b(?:may|might|possibly|potentially|perhaps|arguably|seems? to|appears? to)\b", I)
 SIGNIFICANT = re.compile(r"\b(?:significant(?:ly)?|significance)\b(?! (?:figures?|digits?)\b)", I)
@@ -52,8 +51,8 @@ STATISTIC = re.compile(r"\b[pq]\s*[<=>≤]|\b[pq][- ]?values?\b|\bFDR\b|\bp[- ]?
 SENTENCE = re.compile(r"\S.*?(?:[.!?]+(?=\s|$)|$)")
 MASK = re.compile(r"`[^`]*`|\$(?!\d)[^$]+\$|https?://\S+|<!--.*?-->", re.S)
 FENCE = re.compile(r"^\s*(?:```|~~~)")
-ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s")       # starts a new paragraph
-SINGLE = re.compile(r"^\s*(?:\||#)")                 # table row or heading: its own paragraph
+ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s")
+SINGLE = re.compile(r"^\s*(?:\||#)")
 OFF, ON = re.compile(r"<!--\s*unslop:\s*off\s*-->"), re.compile(r"<!--\s*unslop:\s*on\s*-->")
 
 

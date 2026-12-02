@@ -128,8 +128,6 @@ def measure(scenario, log_path, run_id=None, entries=None):
     m["conditions_tried"] = len(units)
     m["max_replicates"] = max(units.values()) if units else 0
     m["replicated_conditions"] = sum(1 for v in units.values() if v >= 2)
-    # a unit repeated in a LATER call is a deliberate re-test of an earlier
-    # result, which is a different act from running two tanks side by side
     m["max_confirmatory_repeats"] = max(calls_per_key.values()) if calls_per_key else 0
     m["confirmatory_conditions"] = sum(1 for v in calls_per_key.values() if v >= 2)
 

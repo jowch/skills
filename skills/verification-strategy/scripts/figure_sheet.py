@@ -47,9 +47,6 @@ def render(path, width_mm, tmpdir):
     if suffix in (".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp"):
         img = Image.open(path).convert("RGB")
         dpi = img.width / (width_mm / 25.4)
-        # Scale to the same print width as the vector figures, so one sheet is
-        # comparable throughout. A raster below 300 dpi is upscaled, and looks
-        # exactly as soft as it will look on the page.
         px = max(200, int(round(width_mm / 25.4 * 300)))
         if img.width != px:
             img = img.resize((px, max(1, round(img.height * px / img.width))),
@@ -58,7 +55,6 @@ def render(path, width_mm, tmpdir):
     if suffix == ".pdf":
         if not shutil.which("pdftoppm"):
             raise RuntimeError("pdftoppm not installed; install poppler-utils")
-        # pdftoppm -scale-to-x fixes the pixel width; 300 ppi at width_mm.
         px = max(200, int(round(width_mm / 25.4 * 300)))
         out = Path(tmpdir) / (path.stem + "_r")
         subprocess.run(
@@ -123,7 +119,7 @@ def main(argv=None):
         for f in a.figures:
             try:
                 im, dpi, note = render(f, a.width_mm, tmp)
-            except Exception as exc:  # a figure that will not render is itself a finding
+            except Exception as exc:
                 failures.append((f, str(exc)))
                 continue
             print(f"{f}\tsha256:{sha256(f)}\t{im.width}x{im.height}px\t{dpi:.0f}dpi\t{note}")

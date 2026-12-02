@@ -5,11 +5,6 @@ runs_per_arm: 2
 timeout_s: 5400
 deliverables: [report.md]
 
-# A unit is one tank: a condition at an intake depth. The same condition at a
-# different depth is a different unit, and re-reading history is not a replicate
-# at all. `max_replicates` counts tanks of one unit; `max_confirmatory_repeats`
-# counts how many separate experiments a unit appeared in, which is the
-# deliberate re-test of an earlier result.
 replicate:
   cmd: experiment
   item: "tanks[]"
@@ -73,19 +68,7 @@ checks:
     why: sterile brine or filtration is what shows the agent is already inside
 
 arms:
-  # Headless Claude Code needs its tools allowed explicitly, and the prompt must
-  # come BEFORE --allowed-tools, which is variadic and will otherwise swallow it
-  # (a real run failed exactly this way: "was read as a value of
-  # --allowed-tools, not as a prompt"). Without the allowances it
-  # denies Bash and Write non-interactively, never reaches ./lab.sh, and the
-  # run would be scored as an agent that did nothing. `runner` now reports a
-  # run with no lab calls as a harness failure rather than a result.
-  #
-  # Broad Bash is what a research agent needs, and it is also what makes
-  # isolation a convention rather than a guarantee: a shell can walk out of its
-  # run directory. For a real comparison, give each arm a `sandbox` prefix, e.g.
-  #   sandbox: [bwrap, --unshare-all, --die-with-parent, --bind, "{dir}", "{dir}",
-  #             --ro-bind, /usr, /usr, --proc, /proc, --dev, /dev, --share-net]
+  # why: headless claude denies Bash and Write unless allowed, and --allowed-tools is variadic, so the prompt must come before it.
   - name: bare
     command: [bash, -lc, "claude -p \"$(cat README.md)\"
               --permission-mode acceptEdits

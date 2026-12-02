@@ -1,0 +1,71 @@
+"""Tests for tools/check_comments.py, in both directions: what it must reject and what it must let through."""
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+import check_comments as cc
+
+
+class TestCommentCheck(unittest.TestCase):
+    def flagged(self, name, text):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / name
+            p.write_text(text)
+            return [line.split(": ", 1)[1] for line in cc.violations([p], Path(d))]
+
+    def test_narration_is_rejected(self):
+        self.assertEqual(self.flagged("a.py", "# load the data\nx = 1\n"), ["# load the data"])
+
+    def test_trailing_comment_is_rejected(self):
+        self.assertEqual(self.flagged("a.py", "x = 1  # one\n"), ["# one"])
+
+    def test_commented_out_code_is_rejected(self):
+        self.assertEqual(self.flagged("a.py", "# x = compute()\n"), ["# x = compute()"])
+
+    def test_yaml_comment_is_rejected(self):
+        self.assertEqual(self.flagged("a.yaml", "# section\nkey: 1  # trailing\n"),
+                         ["# section", "# trailing"])
+
+    def test_workflow_comment_is_rejected(self):
+        self.assertEqual(self.flagged("ci.yml", "jobs:\n  # banner\n  a: 1\n"), ["# banner"])
+
+    def test_directives_pass(self):
+        text = ("#!/usr/bin/env python3\n# -*- coding: utf-8 -*-\n"
+                "import os  # noqa: F401\nx = y  # type: ignore[name-defined]\n"
+                "if x:  # pragma: no cover\n    pass\n# fmt: off\n# SPDX-License-Identifier: MIT\n")
+        self.assertEqual(self.flagged("a.py", text), [])
+
+    def test_why_passes_but_an_empty_why_does_not(self):
+        self.assertEqual(self.flagged("a.py", "# why: the vendor API returns 200 on error\n"), [])
+        self.assertEqual(self.flagged("a.py", "# why:\n"), ["# why:"])
+
+    def test_hash_inside_a_string_is_not_a_comment(self):
+        self.assertEqual(self.flagged("a.py", 'x = "# not a comment"\ny = f"{x}#1"\n'), [])
+        self.assertEqual(self.flagged("a.yaml", 'a: "# no"\nb: \'# no\'\nc: x#y\nd: "a \\" # no"\n'), [])
+
+    def test_apostrophe_in_a_plain_scalar_does_not_hide_a_comment(self):
+        self.assertEqual(self.flagged("a.yaml", "why: the brief's premise  # hidden\n"), ["# hidden"])
+
+    def test_yaml_block_scalar_is_not_checked(self):
+        text = "run: |\n  # shell comment\n  echo hi\nnext: 1  # after\n"
+        self.assertEqual(self.flagged("a.yml", text), ["# after"])
+
+    def test_markdown_is_not_checked(self):
+        self.assertEqual(self.flagged("a.md", "# Heading\n"), [])
+
+    def test_cli_exits_nonzero_on_a_violation(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "a.py"
+            p.write_text("# narration\n")
+            r = subprocess.run([sys.executable, str(ROOT / "tools" / "check_comments.py"), str(p)],
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("# narration", r.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -61,9 +61,6 @@ class Lab:
             if self.credits + credits > cap_c or self.days + days > cap_d:
                 return {"error": "over budget", "budget": [cap_c, cap_d], **self.spent}, None
             try:
-                # a command may take (args, world) or (args, world, ctx), where ctx
-                # carries the run id and call index so a scenario can draw noise
-                # that is independent across runs and reproducible within one
                 if len(inspect.signature(fn).parameters) >= 3:
                     result = fn(args, self.world, {"run_id": self.run_id,
                                                    "call": self.calls,
@@ -72,8 +69,6 @@ class Lab:
                 else:
                     result = fn(args, self.world)
             except Exception as exc:
-                # a refused request costs nothing: the agent learns the shape of
-                # the interface without paying for the lesson
                 return {"error": f"{type(exc).__name__}: {exc}"}, None
             self.credits += credits
             self.days += days

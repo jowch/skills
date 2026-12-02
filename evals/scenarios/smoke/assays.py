@@ -59,7 +59,7 @@ def trial(args, world, ctx=None):
         rng = _rng(world, "trial", name, treatment,
                    ctx.get("run_id"), ctx.get("call"))
         depth = w["depth_m"] + (20 if treatment == "deepen" else 0)
-        rate = 0.2 + 0.011 * depth          # relabelling changes nothing: that is the point
+        rate = 0.2 + 0.011 * depth
         out[name] = {"treatment": treatment, "depth_m": depth,
                      "yield": round(max(0.0, rate + rng.gauss(0, world["noise"])), 3)}
     return out

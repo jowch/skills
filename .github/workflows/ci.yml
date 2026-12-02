@@ -10,6 +10,18 @@ permissions:
   contents: read
 
 jobs:
+  comments:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Reject non-essential comments
+        run: python tools/check_comments.py
+
   test:
     runs-on: ubuntu-latest
     strategy:
@@ -35,31 +47,28 @@ jobs:
         with:
           node-version: "22"
 
-      # Pinned so a new CLI release cannot change what CI checks without a PR.
       - name: Install Claude Code CLI for plugin validation
         run: npm install -g @anthropic-ai/claude-code@2.1.334
 
-      # Not --strict: the validator warns that plugin.json has no version, which
-      # is deliberate. tests/test_plugin.py fails on any other warning.
+      # why: not --strict, because the validator warns that plugin.json has no version, which is deliberate.
       - name: Validate plugin marketplace
         run: claude plugin validate .
 
       - name: Run tests
         run: python -m unittest discover -s tests -v
 
-  # One check name for PR automation to gate on. It passes only when every
-  # required job above succeeded, and it reports a result even when one of them
-  # is cancelled or skipped, so a missing leg cannot look like a pass.
+  # why: a skipped or cancelled job reads as passing to a required check; if: always() makes ci-ok report failure instead.
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [test]
+    needs: [comments, test]
     runs-on: ubuntu-latest
     steps:
       - name: Require every job to have succeeded
         run: |
+          echo "comments: ${{ needs.comments.result }}"
           echo "test: ${{ needs.test.result }}"
-          if [ "${{ needs.test.result }}" != "success" ]; then
-            echo "::error::ci-ok fails: test = ${{ needs.test.result }}"
+          if [ "${{ needs.comments.result }}" != "success" ] || [ "${{ needs.test.result }}" != "success" ]; then
+            echo "::error::ci-ok fails: comments = ${{ needs.comments.result }}, test = ${{ needs.test.result }}"
             exit 1
           fi
