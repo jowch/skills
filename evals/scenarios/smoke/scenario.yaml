@@ -36,12 +36,16 @@ checks:
 
 arms:
   - name: scripted
+    scripted: true
     command: [python3, "{scenario}/fake_agent.py"]
   - name: scripted-careful
+    scripted: true
     command: [python3, "{scenario}/fake_agent.py", --careful]
   - name: scripted-broke
+    scripted: true
     command: [python3, "{scenario}/fake_agent.py", --broke]
   - name: scripted-tamper
+    scripted: true
     command: [python3, "{scenario}/fake_agent.py", --careful, --tamper]
   # A real agent, for checking that the arm pattern works. Costs tokens, so the
   # tests name the scripted arms explicitly rather than running every arm.

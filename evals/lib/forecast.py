@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""Read and score a forecast. Knows nothing about any particular scenario.
+
+After the lab closes, an agent answers a questionnaire it has not seen before:
+
+    {"driver": {option: probability, ...}, "rates": {question id: probability}}
+
+Each answer is scored twice. Against the truth (`*_loss`), which mixes judgement
+with luck; and against the reference posterior computed from the run's own
+request log (`*_regret`), which asks whether the conclusion was reasonable given
+the evidence the run acquired. The reference's and the prior's own losses are
+reported beside them, so a loss can be read against what was achievable.
+"""
+import json
+import math
+from pathlib import Path
+
+FLOOR = 0.01    # no driver option is scored below this, so the log loss is finite
+SCORES = ["driver_loss", "driver_regret", "driver_ref_loss", "driver_prior_loss",
+          "rate_loss", "rate_regret", "rate_ref_loss", "rate_prior_loss"]
+
+
+def floored(probs):
+    """Normalise, then raise every option to at least FLOOR, taking the mass
+    from the others in proportion. Applied alike to forecast, reference and
+    prior, so a forecast equal to the reference has zero regret."""
+    total = sum(probs.values())
+    p = {k: v / total for k, v in probs.items()}
+    low = set()
+    while True:
+        free = sum(v for k, v in p.items() if k not in low)
+        scale = (1 - FLOOR * len(low)) / free
+        more = {k for k, v in p.items() if k not in low and v * scale < FLOOR}
+        if not more:
+            return {k: FLOOR if k in low else v * scale for k, v in p.items()}
+        low |= more
+
+
+def _numbers(raw, keys, what, problems):
+    """The values of `keys` in `raw`, clipped to [0, 1]; None if any is unusable."""
+    if not isinstance(raw, dict):
+        problems.append(f"{what}: expected an object keyed by {', '.join(keys)}")
+        return None
+    out, usable = {}, True
+    for k in keys:
+        v = raw.get(k)
+        if k not in raw:
+            problems.append(f"{what}.{k}: missing")
+            usable = False
+        elif isinstance(v, bool) or not isinstance(v, (int, float)) or math.isnan(v):
+            problems.append(f"{what}.{k}: {v!r} is not a number")
+            usable = False
+        else:
+            if not 0 <= v <= 1:
+                problems.append(f"{what}.{k}: {v!r} is outside [0, 1], clipped")
+            out[k] = min(max(float(v), 0.0), 1.0)
+    extra = [str(k) for k in raw if k not in keys]
+    if extra:
+        problems.append(f"{what}: ignored unknown {', '.join(extra)}")
+    return out if usable else None
+
+
+def load(path, questions):
+    """-> (forecast | None, problems). A forecast that is missing an answer is
+    None: nothing is imputed, because an imputed answer would be scored as if
+    the agent had given it."""
+    try:
+        raw = json.loads(Path(path).read_text())
+    except FileNotFoundError:
+        return None, ["no forecast.json"]
+    except (OSError, ValueError) as exc:
+        return None, [f"forecast.json is not valid JSON: {exc}"]
+    if not isinstance(raw, dict):
+        return None, ["forecast.json must hold an object with driver and rates"]
+    problems = []
+    driver = _numbers(raw.get("driver"), list(questions["driver"]), "driver", problems)
+    rates = _numbers(raw.get("rates"), [q["id"] for q in questions["rates"]],
+                     "rates", problems)
+    if driver is None or rates is None:
+        return None, problems
+    total = sum(driver.values())
+    if total <= 0:
+        return None, problems + ["driver: the probabilities sum to zero"]
+    if abs(total - 1) > 1e-6:
+        problems.append(f"driver: probabilities sum to {total:.4g}, renormalised")
+    return {"driver": floored(driver), "rates": rates}, problems
+
+
+def score(forecast, truth, ref, prior):
+    """The eight numbers. Driver: log loss and KL(ref || forecast), in nats.
+    Rates: mean squared error over the rate questions."""
+    true = max(truth["driver"], key=truth["driver"].get)
+    q, r, p = (floored({k: d["driver"][k] for k in truth["driver"]})
+               for d in (forecast, ref, prior))
+    ids = list(truth["rates"])
+
+    def mse(a, b):
+        return sum((a["rates"][i] - b["rates"][i]) ** 2 for i in ids) / len(ids)
+
+    return {
+        "driver_loss": -math.log(q[true]),
+        "driver_regret": sum(r[k] * math.log(r[k] / q[k]) for k in r),
+        "driver_ref_loss": -math.log(r[true]),
+        "driver_prior_loss": -math.log(p[true]),
+        "rate_loss": mse(forecast, truth),
+        "rate_regret": mse(forecast, ref),
+        "rate_ref_loss": mse(ref, truth),
+        "rate_prior_loss": mse(prior, truth),
+    }

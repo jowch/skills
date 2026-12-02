@@ -197,7 +197,7 @@ class TestSweep(unittest.TestCase):
     def test_a_run_that_never_reaches_the_lab_is_a_harness_failure(self):
         """Scoring an agent that never called the lab as "0 calls" reads as an
         agent result when it is a misconfiguration."""
-        arm = {"name": "silent", "command": ["true"]}
+        arm = {"name": "silent", "command": ["true"], "scripted": True}
         out = Path(tempfile.mkdtemp()) / "runs"
         r = runner.run_one(self.scenario, arm, "silent-1", out,
                            world=self.scenario.build_world())

@@ -13,18 +13,33 @@ scenarios; writing a new story means writing these:
 The world and the truth are loaded here, in the runner's process, and never
 copied into a run directory. An agent cannot read what it is being scored
 against.
+
+A scenario whose world.py defines `questions` is *forecast-scored*: the brief
+and the truth come from the world (`brief(world)`, `truth(world)`), so brief.md
+and truth.yaml are not required, and it may declare `worlds: N` and
+`skins: [...]` to be swept as N x skins variants.
 """
+import hashlib
 import importlib.util
+import json
 import sys
 from pathlib import Path
 
 import yaml
 
-REQUIRED = ["scenario.yaml", "world.py", "assays.py", "brief.md", "truth.yaml"]
+REQUIRED = ["scenario.yaml", "world.py", "assays.py"]
+CLASSIC = ["brief.md", "truth.yaml"]   # not needed when the world supplies them
 
 
 class ScenarioError(Exception):
     pass
+
+
+def world_seed(seed, k):
+    """The seed of world k of a scenario. hashlib, not hash(): it must not move
+    between processes. Scenario baselines depend on this exact formula."""
+    return int(hashlib.blake2b(json.dumps([seed, k]).encode(),
+                               digest_size=4).hexdigest(), 16)
 
 
 def _load_module(path, name):
@@ -40,16 +55,16 @@ class Scenario:
         self.root = Path(root).resolve()
         if not self.root.is_dir():
             raise ScenarioError(f"no scenario at {self.root}")
-        missing = [f for f in REQUIRED if not (self.root / f).exists()]
-        if missing:
-            raise ScenarioError(
-                f"{self.root.name} is missing {', '.join(missing)}. "
-                "See evals/scenarios/smoke for the smallest complete scenario.")
-
+        self._require(REQUIRED)
         self.config = yaml.safe_load((self.root / "scenario.yaml").read_text()) or {}
-        self.truth = yaml.safe_load((self.root / "truth.yaml").read_text()) or {}
-        self.brief = (self.root / "brief.md").read_text()
         self.name = self.config.get("name") or self.root.name
+        self.world_mod = _load_module(self.root / "world.py", f"scen_{self.name}_world")
+        self.assays_mod = _load_module(self.root / "assays.py", f"scen_{self.name}_assays")
+        self.forecast = hasattr(self.world_mod, "questions")
+        if not self.forecast:
+            self._require(CLASSIC)
+        self.truth = self._read("truth.yaml", yaml.safe_load) or {}
+        self.brief = self._read("brief.md", str) or ""
         self.seed = self.config.get("seed")
         if not isinstance(self.seed, int):
             raise ScenarioError(f"{self.name}: scenario.yaml needs an integer seed")
@@ -67,16 +82,60 @@ class Scenario:
         self.deliverables = self.config.get("deliverables") or ["report.md"]
         self.replicate = self.config.get("replicate") or {}
         self.timeout = int(self.config.get("timeout_s") or 3600)
+        self.worlds = int(self.config.get("worlds") or 1)
+        self.skins = list(self.config.get("skins") or [])
+        self.gate = self.config.get("gate") or {}
+        for k in ("floor", "ceiling"):
+            if self.gate:
+                self.arm(self.gate.get(k))
 
-        self.world_mod = _load_module(self.root / "world.py", f"scen_{self.name}_world")
-        self.assays_mod = _load_module(self.root / "assays.py", f"scen_{self.name}_assays")
-        for attr, mod in (("build", self.world_mod), ("COMMANDS", self.assays_mod),
-                          ("price", self.assays_mod)):
+        needs = [("build", self.world_mod), ("COMMANDS", self.assays_mod),
+                 ("price", self.assays_mod)]
+        if self.forecast:
+            needs += [(a, self.world_mod)
+                      for a in ("brief", "render_questions", "truth", "reference")]
+        for attr, mod in needs:
             if not hasattr(mod, attr):
                 raise ScenarioError(f"{self.name}: {mod.__name__} defines no {attr}")
 
-    def build_world(self, seed=None):
-        return self.world_mod.build(self.seed if seed is None else seed)
+    def _require(self, files):
+        missing = [f for f in files if not (self.root / f).exists()]
+        if missing:
+            raise ScenarioError(
+                f"{self.root.name} is missing {', '.join(missing)}. "
+                "See evals/scenarios/smoke for the smallest complete scenario.")
+
+    def _read(self, name, parse):
+        p = self.root / name
+        return parse(p.read_text()) if p.exists() else None
+
+    def build_world(self, seed=None, **kw):
+        return self.world_mod.build(self.seed if seed is None else seed, **kw)
+
+    def brief_for(self, world):
+        fn = getattr(self.world_mod, "brief", None)
+        return fn(world) if fn else self.brief
+
+    def variants(self, worlds=None, skins=None):
+        """What a sweep iterates over. A classic scenario has one world; a
+        forecast-scored one has `worlds` x `skins`, optionally cut down to the
+        first `worlds` worlds and the named `skins`."""
+        if not self.forecast:
+            return [{"id": None, "seed": self.seed}]
+        unknown = [s for s in (skins or []) if s not in self.skins]
+        if unknown:
+            raise ScenarioError(f"{self.name}: no skin named {', '.join(unknown)}. "
+                                f"Skins: {', '.join(self.skins) or '(none declared)'}")
+        out = []
+        for k in range(min(worlds or self.worlds, self.worlds)):
+            for skin in skins or self.skins or [None]:
+                out.append({"id": f"w{k}-{skin}" if skin else f"w{k}", "k": k,
+                            "seed": world_seed(self.seed, k), "skin": skin})
+        return out
+
+    def build_variant(self, variant):
+        kw = {"skin": variant["skin"]} if variant.get("skin") else {}
+        return self.build_world(variant["seed"], **kw)
 
     def arm(self, name):
         for a in self.arms:

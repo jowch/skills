@@ -5,7 +5,15 @@ Two tables, and the split between them is the point: the first is what the
 agent did, counted from the log; the second is pass/fail on the scenario's own
 checks. Anything a model judged goes in a third table, clearly labelled, so it
 is never confused with the first two.
+
+A forecast-scored sweep adds its own section: the eight forecast scores per run,
+their means per arm, and each arm's paired difference from the first arm.
 """
+import math
+
+from .forecast import SCORES
+
+PAIRED = ["driver_loss", "driver_regret", "rate_loss", "rate_regret"]
 
 
 def _probe_names(runs):
@@ -27,6 +35,75 @@ def table(rows, header):
     return "\n".join(out)
 
 
+def _mean(xs):
+    return sum(xs) / len(xs)
+
+
+def paired(runs, arm, base, score):
+    """Mean of (arm - base) on `score` over the variants where both arms were
+    scored, and its standard error. Replicates within a variant are averaged
+    first, so n is variants, not runs. -> (mean, se | None, n)"""
+    by = {}
+    for r in runs:
+        if "error" not in r["forecast"]:
+            by.setdefault((r["arm"], r["variant"]), []).append(r["forecast"][score])
+    diffs = [_mean(by[arm, v]) - _mean(by[base, v])
+             for (a, v) in by if a == arm and (base, v) in by]
+    if not diffs:
+        return None, None, 0
+    mean, n = _mean(diffs), len(diffs)
+    if n < 2:
+        return mean, None, n
+    sd = math.sqrt(sum((d - mean) ** 2 for d in diffs) / (n - 1))
+    return mean, sd / math.sqrt(n), n
+
+
+def forecast_section(runs):
+    short = [s.replace("driver_", "d ").replace("rate_", "r ").replace("_", " ")
+             for s in SCORES]
+    lines = ["## Forecasts", "",
+             "`loss` is against the truth; `regret` is against the reference "
+             "posterior for the evidence the run itself gathered; `ref` and `prior` "
+             "are what that reference and the prior would have scored. d = driver "
+             "(log loss, nats), r = rates (mean squared error). Lower is better.", ""]
+    rows = []
+    for r in runs:
+        f = r["forecast"]
+        rows.append([r["run_id"], r["variant"], r["metrics"]["credits_used"]]
+                    + (["no forecast"] + ["—"] * (len(SCORES) - 1) if "error" in f
+                       else [f"{f[s]:.3f}" for s in SCORES]))
+    lines += [table(rows, ["run", "variant", "credits"] + short), ""]
+
+    arms = []
+    for r in runs:
+        if r["arm"] not in arms:
+            arms.append(r["arm"])
+    lines += ["### Mean by arm", ""]
+    rows = []
+    for a in arms:
+        mine = [r["forecast"] for r in runs if r["arm"] == a]
+        scored = [f for f in mine if "error" not in f]
+        rows.append([a, len(scored), len(mine) - len(scored)]
+                    + [f"{_mean([f[s] for f in scored]):.3f}" if scored else "—"
+                       for s in SCORES])
+    lines += [table(rows, ["arm", "scored", "missing"] + short), ""]
+
+    if len(arms) > 1:
+        lines += [f"### Paired difference vs {arms[0]}", "",
+                  f"arm minus {arms[0]}, on the same worlds; mean ± standard error "
+                  "over the variants where both were scored (n). Negative is better.", ""]
+        rows = []
+        for a in arms[1:]:
+            row = [a]
+            for s in PAIRED:
+                mean, se, n = paired(runs, a, arms[0], s)
+                row.append("—" if mean is None else
+                           f"{mean:+.3f} ± {'?' if se is None else format(se, '.3f')} ({n})")
+            rows.append(row)
+        lines += [table(rows, ["arm"] + PAIRED), ""]
+    return lines
+
+
 def render(payload):
     runs = payload["runs"]
     probes = _probe_names(runs)
@@ -44,6 +121,9 @@ def render(payload):
                      m["conditions_tried"], m["max_replicates"]]
                     + [(m.get("probe") or {}).get(p, 0) for p in probes])
     lines += [table(rows, header), ""]
+
+    if any("forecast" in r for r in runs):
+        lines += forecast_section([r for r in runs if "forecast" in r])
 
     ids = []
     for r in runs:
