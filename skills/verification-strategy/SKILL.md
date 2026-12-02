@@ -9,7 +9,7 @@ An analysis needs a scripted way to prove its outputs are right: regenerate them
 
 Write the suite for the next agent. It will read the suite cold, mid-task, with no memory of this project.
 
-Adapted from pstack's `create-verification-skill`. An analysis has no app to drive, so "drive the feature" becomes "check the number against a reference, and look at the figure".
+Adapted from pstack's `create-verification-skill`.
 
 ## 1. Interview the project, not the user
 
@@ -48,8 +48,8 @@ verify/
 
 Copy `scripts/verify_audit.py` and `scripts/figure_sheet.py` into `verify/` so the suite runs without this skill installed. Fill every part from what the interview found. Leave no placeholders.
 
-- **Doctor.** One read-only check that answers "is this project worth verifying right now?" Are the inputs the ones the outputs were built from? Is the environment the pinned one? `inputs.tsv` holds the input hashes, and `verify_audit.py` fails when an input changed but the outputs were not rebuilt. A stale output that still passes its checks is the hardest failure to see, so run the doctor first whenever anything looks off.
-- **Regenerate.** The exact command that rebuilds each output, where it writes, and how to tell it finished rather than merely exited. `run.sh` rewrites `inputs.tsv` only after a successful rebuild, so rebuilding is the only way to clear a changed input.
+- **Doctor.** A read-only check that answers "is this project worth verifying right now?" Step 0 of `verify_audit.py` compares the inputs against the hashes in `inputs.tsv` and fails when an input changed but the outputs were not rebuilt. Add any other check the project needs, such as the pinned environment, and have `run.sh` run the doctor before it regenerates anything. A stale output that still passes its checks is the hardest failure to see, so run the doctor first whenever anything looks off.
+- **Regenerate.** The exact command that rebuilds each output, where it writes, and how to tell it finished rather than merely exited. Make `run.sh` rewrite `inputs.tsv` only after a successful rebuild, so rebuilding is easier than re-hashing by hand.
 - **Check.** One executable per check. It takes an output path and exits `0` verified, `1` failed, or `2` inconclusive. Inconclusive means the check could not run: reference data is missing, a fit did not converge, the sample is too small. It is not a pass. The audit runs each check from the project root, so paths relative to the root work.
 
   ```python
@@ -69,6 +69,8 @@ Copy `scripts/verify_audit.py` and `scripts/figure_sheet.py` into `verify/` so t
 ## 3. Seed the output map
 
 `outputs.tsv` is the project's maintained record of what is verified and how. List every output that leaves the project, with the command that produces it, its reference, and the check that covers it. `reference` is free text for a human, or `eye` for a figure only inspection can judge. `check` is a path, or `-` only when the reference is `eye`.
+
+Every output in the map also needs a row in `inspections.tsv` at its current hash, or the audit reports it `uninspected`. For a figure, that is the per-panel finding from section 4. For a table or a number, it is a short finding from reading it.
 
 When a reference the project needs does not exist yet, add the row anyway and name the gap in `verify/README.md`. Never weaken a check to make it pass. A check that cannot fail is worse than none, because it reports success.
 
@@ -98,7 +100,7 @@ The audit exits `0` verified, `1` if anything failed, and `2` if nothing failed 
 
 Then break something on purpose. Corrupt one output and watch its check fail. Change one input and watch the doctor fire. A suite you have never seen fail is a draft.
 
-When a check fires, suspect the check before the result. When a result is suspiciously clean, suspect the pipeline.
+When a check fires, first confirm that it still rejects its fixture and reads the file you think it reads. Only then change the check or the result. When a result is suspiciously clean, suspect the pipeline.
 
 ## 6. Hand over
 

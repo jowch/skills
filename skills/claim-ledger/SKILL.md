@@ -15,7 +15,7 @@ Adapted from pstack's `show-me-your-work` (the append-only TSV and the supersede
 claims.py init claims.tsv                # header and a commented example
 claims.py log claims.tsv <11 fields>     # append one row, cells escaped
 claims.py check claims.tsv               # non-zero exit on any problem
-claims.py report claims.tsv              # markdown table of live rows, strongest first
+claims.py report claims.tsv              # markdown table of unsuperseded rows, strongest first
 ```
 
 The columns, in order:
@@ -23,7 +23,7 @@ The columns, in order:
 - **id.** A short slug, unique in the ledger.
 - **claim.** One sentence stating what is asserted.
 - **kind.** `causal`, `descriptive` or `predictive`. Most overclaiming is a descriptive result reported as a causal one.
-- **predicted.** What you expected before you looked, and the result that would have changed your mind. Write it before you run. A claim that came after the data is `post-hoc`, which is honest and keeps it exploratory. Without this column, every result looks expected in hindsight.
+- **predicted.** What you expected before you looked, and the result that would have changed your mind. Write it before you run, and never change it after. `falsifier` is different: it is what would overturn the claim as it stands now. A claim that came after the data is `post-hoc`, which is honest and keeps it exploratory. Without this column, every result looks expected in hindsight.
 - **evidence.** Comma-separated paths, `run:<id>` run ids or URLs. A token with a `/` or a file extension must exist on disk, so a typo in a filename fails.
 - **n.** The sample size the claim rests on, or `-`.
 - **replicates.** Independent repeats of the key condition. This is the number most often zero.
@@ -42,7 +42,7 @@ The columns, in order:
 
 ## Append-only
 
-Never edit or delete a row. When a claim turns out wrong, append a new row whose `supersedes` names the old id. Only live rows, the ones nothing supersedes, are held to the rules.
+Never edit or delete a row. When a claim turns out wrong, append a new row whose `supersedes` names the old id. Only live rows are held to the rules: rows that nothing supersedes and that are not `retired`. `report` lists retired rows last, so you can see what was dropped.
 
 An editable ledger records your current beliefs, which the report already does. An append-only ledger records how they changed. Two rows, one superseding the other with a different prediction, show that the data moved you.
 
@@ -54,7 +54,7 @@ Append with `claims.py log`, not by hand. It escapes any cell a spreadsheet woul
 
 Research is a loop. You often end with a different question than you started with, and finding a better question for the data you have is normal. One rule keeps it honest: a hypothesis the data suggested cannot be confirmed by that same data.
 
-So a claim stays `exploratory` while its only support is the data that suggested it. To make it `supported`, write the prediction for an independent test first: a held-out split, a new dataset, an orthogonal assay, or an untested regime. Run the test, then append a row that supersedes the exploratory one and cites the new evidence. The lineage of rows sets each claim's status, so there is no plan to freeze up front.
+So a claim stays `exploratory` while its only support is the data that suggested it. To make it `supported`, pick an independent test: a held-out split, a new dataset, an orthogonal assay, or an untested regime. Before you run it, append an `exploratory` row that states the prediction for that test. After the test, append a `supported` row that supersedes it and cites the new evidence. The lineage of rows sets each claim's status, so there is no plan to freeze up front.
 
 ## Writing the report
 
