@@ -31,6 +31,19 @@ jobs:
       - name: Install Python dependencies
         run: python -m pip install --upgrade pip pillow matplotlib
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      # Pinned so a new CLI release cannot change what CI checks without a PR.
+      - name: Install Claude Code CLI for plugin validation
+        run: npm install -g @anthropic-ai/claude-code@2.1.334
+
+      # Not --strict: the validator warns that plugin.json has no version, which
+      # is deliberate. tests/test_plugin.py fails on any other warning.
+      - name: Validate plugin marketplace
+        run: claude plugin validate .
+
       - name: Run tests
         run: python -m unittest discover -s tests -v
 
