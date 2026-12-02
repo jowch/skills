@@ -6,9 +6,10 @@ over what the run actually asked the lab for, which is the only record that
 cannot be written by the thing being scored.
 
 This layer carries the weight. Across the four studies that preceded this
-framework, every finding worth keeping was of this kind: no run ever repeated a
-condition; the variable that was logged daily got named causal while the one
-sampled monthly did not. Both are counts, not judgements.
+framework, every finding worth keeping was of this kind: how much a run
+replicated tracked the interface it was given, not the agent; the variable that
+was logged daily got named causal while the one sampled monthly did not. Both
+are counts, not judgements.
 
 A scenario declares what to count:
 

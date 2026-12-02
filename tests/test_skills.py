@@ -22,6 +22,7 @@ SKILLS = ROOT / "skills"
 AUDIT = SKILLS / "verification-strategy" / "scripts" / "verify_audit.py"
 SHEET = SKILLS / "verification-strategy" / "scripts" / "figure_sheet.py"
 CLAIMS = SKILLS / "claim-ledger" / "scripts" / "claims.py"
+UNSLOP = SKILLS / "unslop" / "scripts" / "unslop.py"
 
 COLS = ["id", "claim", "kind", "predicted", "evidence", "n", "replicates",
         "rivals", "falsifier", "status", "supersedes"]
@@ -206,6 +207,12 @@ class TestClaims(unittest.TestCase):
 
     def test_post_hoc_claim_cannot_be_supported(self):
         r = run([CLAIMS, "check", self.ledger([row(predicted="post-hoc")])])
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("post-hoc", r.stdout)
+
+    def test_post_hoc_claim_cannot_be_unreplicated(self):
+        r = run([CLAIMS, "check",
+                 self.ledger([row(predicted="post-hoc", status="unreplicated")])])
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("post-hoc", r.stdout)
 
@@ -555,6 +562,114 @@ class TestFigureSheet(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertTrue(out.exists())
         self.assertIn("300dpi", r.stdout)
+
+
+class TestUnslop(unittest.TestCase):
+    """Each linted rule fires on slop and stays quiet on the legitimate look-alike."""
+
+    def lint(self, text):
+        return run([UNSLOP, "-"], input=text)
+
+    def rules(self, text):
+        return sorted({int(m) for m in re.findall(r": rule (\d+):", self.lint(text).stdout)})
+
+    def test_clean_text_passes(self):
+        r = self.lint("Treated wells grew 2.1-fold more (95% CI 1.6 to 2.8, n = 6 donors).\n")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertEqual(r.stdout, "")
+
+    def test_each_rule_fires(self):
+        cases = {
+            7: "This result is crucial.",
+            8: "Donor 3 serves as the control.",
+            9: "It is not just faster, but also cheaper.",
+            13: "The drug works \u2014 in mice.",
+            18: "Done \U0001F389",
+            19: "The \u201ccontrol\u201d arm.",
+            20: "Let me know if you want more.",
+            22: "Great question. The answer is no.",
+            23: "We filtered cells in order to remove doublets.",
+            24: "This may possibly explain the shift.",
+            31: "We utilized a mixed model.",
+            34: "Expression was significantly higher.",
+        }
+        uppercase_and_base_forms = [
+            (24, "Perhaps this may explain it."),
+            (31, "We leverage the existing atlas."),
+            (7, "We foster growth."),
+            (34, "Expression was significantly\nhigher than baseline."),
+            (34, "## Significant genes\nWe tested 200 genes (Wilcoxon, p < 0.05)."),
+        ]
+        for rule, text in cases.items():
+            with self.subTest(rule=rule):
+                r = self.lint(text + "\n")
+                self.assertEqual(r.returncode, 1, f"rule {rule} did not fire on {text!r}")
+                self.assertIn(rule, self.rules(text + "\n"))
+        for rule, text in uppercase_and_base_forms:
+            with self.subTest(rule=rule, text=text):
+                self.assertIn(rule, self.rules(text + "\n"))
+
+    def test_scientific_look_alikes_pass(self):
+        for text in [
+            "Doses of 10\u201320 uM follow Michaelis\u2013Menten kinetics.",
+            "The enzyme binds its substrate on the cell surface.",
+            "A viral vector delivered the scaffold protein.",
+            "High-leverage points were removed.",
+            "Expression was significantly higher (Wilcoxon, p = 0.003).",
+            "Expression was significantly higher (FDR < 0.05).",
+            "Cells may cycle faster.",
+            "- a list item\n* another",
+            "Values are reported to three significant figures.",
+            "Expression was significantly higher\n(Wilcoxon, p = 0.003).",
+            "The P value was 0.01, a significant result.",
+            "Foster et al. (2019) found the same.",
+            "Name files with an underscore.",
+            "ΔCt = Ct(target) - Ct(reference)",
+            "Females (♀) and males (♂) passed QC ✓.",
+            "The 12 features were selected by variance.",
+            "- Batch may explain the shift\n- Donor age might matter too",
+            "| IL6 | may rise |\n| TNF | might fall |",
+        ]:
+            with self.subTest(text=text):
+                r = self.lint(text + "\n")
+                self.assertEqual(r.returncode, 0, r.stdout)
+
+    def test_code_math_and_urls_are_skipped(self):
+        text = ("Run `utilize --crucial`.\n"
+                "The bound is $a - b$.\n"
+                "See https://example.org/in-order-to.\n"
+                "```\nIt is crucial \u2014 in order to.\n```\n")
+        r = self.lint(text)
+        self.assertEqual(r.returncode, 0, r.stdout)
+
+    def test_finding_names_file_line_and_rule(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "report.md"
+            f.write_text("Fine line.\nWe utilized it.\n")
+            r = run([UNSLOP, f])
+            self.assertEqual(r.returncode, 1)
+            self.assertIn(f"{f}:2:4: rule 31:", r.stdout)
+
+    def test_prose_between_two_prices_is_linted(self):
+        self.assertIn(7, self.rules("It costs $5 and is crucial, or $10.\n"))
+
+    def test_off_and_on_markers_skip_quoted_slop(self):
+        text = "<!-- unslop: off -->\nWrite use, not utilize.\n<!-- unslop: on -->\nFine.\n"
+        self.assertEqual(self.lint(text).returncode, 0)
+        self.assertIn(31, self.rules(text + "We utilized it.\n"))
+
+    def test_non_utf8_file_is_a_usage_error_not_a_finding(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "bad.txt"
+            f.write_bytes(b"\xff")
+            self.assertEqual(run([UNSLOP, f]).returncode, 2)
+
+    def test_missing_file_is_a_usage_error(self):
+        r = run([UNSLOP, "/nonexistent/report.md"])
+        self.assertEqual(r.returncode, 2)
+
+    def test_no_arguments_is_a_usage_error(self):
+        self.assertEqual(run([UNSLOP]).returncode, 2)
 
 
 class TestSkillMetadata(unittest.TestCase):

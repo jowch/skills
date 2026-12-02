@@ -1,0 +1,14 @@
+{
+  "name": "jowch-skills",
+  "owner": {
+    "name": "Jonathan Chen"
+  },
+  "description": "Claude Code skills for scientific research.",
+  "plugins": [
+    {
+      "name": "research-skills",
+      "source": "./",
+      "description": "Claude Code skills for scientific research. Every skill under skills/ is included."
+    }
+  ]
+}
