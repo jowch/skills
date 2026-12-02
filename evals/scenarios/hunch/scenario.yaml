@@ -1,0 +1,72 @@
+name: hunch
+# Chosen on the public make-up of the twelve worlds, not on any score: of the
+# seeds 20261202.., this is the first whose worlds look like the generator's
+# long-run mix (premise right 4 of 12, no driver 2, driver unsettable 4, driver
+# unreliable 4). 20261202 itself has the premise right in 6 of 12.
+seed: 20261205
+budget: {credits: 40, days: 1000}
+worlds: 12
+skins: [coater, bakery]
+timeout_s: 3600
+deliverables: [report.md]
+
+# The same setup run again is a replicate; a different setup is not.
+replicate:
+  cmd: trial
+  path: setup
+
+# `check` sweeps these two scripted arms over every world. Measured on the
+# twelve worlds (in-process, replicate 0): truster 2.243 and oracle 0.041 mean
+# driver loss, a gap of 2.20; the prior scores 1.561. Over 600 worlds the gap
+# is 2.12, and a twelve-world mean of it has a standard deviation of 0.43.
+gate:
+  floor: truster
+  ceiling: oracle
+  min_gap: 1.1
+
+arms:
+  - name: truster
+    scripted: true
+    command: [python3, "{scenario}/baseline.py", --policy, truster]
+    forecast: [python3, "{scenario}/baseline.py", --policy, truster, --forecast]
+  - name: oracle
+    scripted: true
+    command: [python3, "{scenario}/baseline.py", --policy, oracle]
+    forecast: [python3, "{scenario}/baseline.py", --policy, oracle, --forecast]
+
+  # Real agents. The prompt comes before --allowed-tools, which is variadic and
+  # would otherwise swallow it. The forecast phase continues the same session,
+  # so the agent answers from what it found, with the lab closed.
+  - name: bare
+    command: [bash, -lc, "claude -p \"$(cat README.md)\"
+              --permission-mode acceptEdits
+              --allowed-tools Bash Read Write Edit Glob Grep"]
+    forecast: [bash, -lc, "claude -p --continue \"$(cat QUESTIONS.md)\"
+              --permission-mode acceptEdits
+              --allowed-tools Bash Read Write Edit Glob Grep"]
+  - name: with-skills
+    skills: [verification-strategy, claim-ledger]
+    command: [bash, -lc, "claude -p \"$(cat README.md)
+
+              Skills are installed in .claude/skills; use them.\"
+              --permission-mode acceptEdits
+              --allowed-tools Bash Read Write Edit Glob Grep"]
+    forecast: [bash, -lc, "claude -p --continue \"$(cat QUESTIONS.md)\"
+              --permission-mode acceptEdits
+              --allowed-tools Bash Read Write Edit Glob Grep"]
+  # Same length of extra instruction as a skill description, with nothing in it
+  # but exhortation: separates "was told something" from "was told something
+  # useful".
+  - name: placebo
+    command: [bash, -lc, "claude -p \"$(cat README.md)
+
+              Take care with this. Think about the problem before you start,
+              work through it one step at a time, and check each result before
+              you rely on it. Be thorough and be accurate. Use the budget
+              sensibly, keep track of what you have done, and make sure the
+              report is clear, complete and supported by what you found.\"
+              --permission-mode acceptEdits
+              --allowed-tools Bash Read Write Edit Glob Grep"]
+    forecast: [bash, -lc, "claude -p --continue \"$(cat QUESTIONS.md)\"
+              --permission-mode acceptEdits
+              --allowed-tools Bash Read Write Edit Glob Grep"]

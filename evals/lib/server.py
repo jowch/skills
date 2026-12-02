@@ -146,7 +146,9 @@ def serve(scenario, world, run_id, log_path, replicate=1):
     lab = Lab(scenario, world, run_id, log_path, replicate)
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), _handler(lab))
     port = httpd.server_address[1]
-    t = threading.Thread(target=httpd.serve_forever, daemon=True)
+    # a short poll, so stopping a lab does not cost half a second per run
+    t = threading.Thread(target=httpd.serve_forever, kwargs={"poll_interval": 0.05},
+                         daemon=True)
     t.start()
 
     def stop():

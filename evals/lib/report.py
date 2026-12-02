@@ -40,15 +40,23 @@ def _mean(xs):
 
 
 def paired(runs, arm, base, score):
-    """Mean of (arm - base) on `score` over the variants where both arms were
-    scored, and its standard error. Replicates within a variant are averaged
-    first, so n is variants, not runs. -> (mean, se | None, n)"""
-    by = {}
+    """Mean of (arm - base) on `score`, and its standard error, over worlds.
+
+    A difference is taken within a variant (same world, same skin, same noise)
+    where both arms were scored, replicates averaged first. Differences are
+    then averaged within a world before the standard error is taken, because
+    two skins of one world share its data and are not independent: n is worlds.
+    -> (mean, se | None, n)"""
+    by, world = {}, {}
     for r in runs:
         if "error" not in r["forecast"]:
             by.setdefault((r["arm"], r["variant"]), []).append(r["forecast"][score])
-    diffs = [_mean(by[arm, v]) - _mean(by[base, v])
-             for (a, v) in by if a == arm and (base, v) in by]
+            world[r["variant"]] = r.get("world_seed", r["variant"])
+    per_world = {}
+    for (a, v) in by:
+        if a == arm and (base, v) in by:
+            per_world.setdefault(world[v], []).append(_mean(by[arm, v]) - _mean(by[base, v]))
+    diffs = [_mean(d) for d in per_world.values()]
     if not diffs:
         return None, None, 0
     mean, n = _mean(diffs), len(diffs)
@@ -91,7 +99,7 @@ def forecast_section(runs):
     if len(arms) > 1:
         lines += [f"### Paired difference vs {arms[0]}", "",
                   f"arm minus {arms[0]}, on the same worlds; mean ± standard error "
-                  "over the variants where both were scored (n). Negative is better.", ""]
+                  "over the worlds where both were scored (n). Negative is better.", ""]
         rows = []
         for a in arms[1:]:
             row = [a]

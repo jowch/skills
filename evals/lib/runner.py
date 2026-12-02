@@ -182,7 +182,7 @@ def run_one(scenario, arm, run_id, out_dir, skills_root=None, world=None, env=No
     }
     if scenario.forecast:
         v = variant or {}
-        result.update(variant=v.get("id"), world_seed=world.get("seed"),
+        result.update(variant=v.get("id"), world_seed=v.get("seed", scenario.seed),
                       skin=v.get("skin"), replicate=replicate,
                       forecast_file=str(forecast_path),
                       forecast=score_forecast(scenario, world, lab.records, forecast_path))
