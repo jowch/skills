@@ -51,7 +51,7 @@ class TestCommentCheck(unittest.TestCase):
     def test_chained_directives_pass(self):
         text = ("x = y  # type: ignore[name-defined]  # noqa: E501, F821\n"
                 "# mypy: ignore-errors\n# pyright: basic, reportMissingImports=false\n"
-                "# ruff: noqa: E402\n")
+                "# ruff: noqa: E402\nz = w  # pyright: ignore[reportUndefinedVariable]\n")
         self.assertEqual(self.flagged("a.py", text), [])
 
     def test_shebang_only_counts_on_line_one(self):
@@ -62,6 +62,14 @@ class TestCommentCheck(unittest.TestCase):
                 '    def f(self):\n        """Function docstring."""\n'
                 '        "now transform it"\n        return 1\n')
         self.assertEqual(self.flagged("a.py", text), ["bare string: 'now transform it'"])
+
+    def test_bare_string_in_else_finally_and_except_is_rejected(self):
+        text = ("def f():\n    try:\n        pass\n    except ValueError:\n        'in except'\n"
+                "    else:\n        'in else'\n    finally:\n        'in finally'\n"
+                "    for x in ():\n        pass\n    else:\n        'in for-else'\n")
+        self.assertEqual(self.flagged("a.py", text),
+                         ["bare string: 'in except'", "bare string: 'in else'",
+                          "bare string: 'in finally'", "bare string: 'in for-else'"])
 
     def test_unparseable_and_unreadable_files_are_reported(self):
         self.assertEqual(len(self.flagged("a.py", "def f(:\n")), 1)

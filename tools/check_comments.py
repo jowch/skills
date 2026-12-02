@@ -34,7 +34,7 @@ HASH_SUFFIXES = {".yml", ".yaml"}
 HASH_NAMES = {".gitignore"}
 
 CODES = r"[A-Z]+[0-9]+(,\s*[A-Z]+[0-9]+)*"
-SETTINGS = r"[\w-]+(=[\w.-]+)?(,\s*[\w-]+(=[\w.-]+)?)*"
+SETTINGS = r"[\w-]+(=[\w.-]+|\[[\w-]+(,\s*[\w-]+)*\])?(,\s*[\w-]+(=[\w.-]+)?)*"
 DIRECTIVES = [
     re.compile(p + r"\s*$") for p in (
         rf"noqa(:\s*{CODES})?",
@@ -73,14 +73,12 @@ def python_comments(text: str) -> list[tuple[int, str]]:
 def bare_strings(tree: ast.AST) -> list[tuple[int, str]]:
     found = []
     for node in ast.walk(tree):
-        body = getattr(node, "body", None)
-        if not isinstance(body, list):
-            continue
-        docstring_allowed = isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef,
-                                              ast.AsyncFunctionDef))
-        for i, stmt in enumerate(body):
-            if i == 0 and docstring_allowed:
-                continue
+        statements = [s for field in ("body", "orelse", "finalbody")
+                      if isinstance(getattr(node, field, None), list)
+                      for s in getattr(node, field)]
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            statements = statements[1:]
+        for stmt in statements:
             if (isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Constant)
                     and isinstance(stmt.value.value, str)):
                 found.append((stmt.lineno, f"bare string: {stmt.value.value.strip()[:60]!r}"))
