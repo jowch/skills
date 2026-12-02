@@ -134,6 +134,13 @@ def run_one(scenario, arm, run_id, out_dir, skills_root=None, world=None, env=No
     # forecast as it stood when the run ended
     forecast_path = log_dir / f"{run_id}.forecast.json"
     world = scenario.build_world() if world is None else world
+    # Run ids repeat between sweeps, so a reused --out would hand this run the
+    # last one's files: its forecast.json would be scored as this run's answer.
+    if run_dir.exists() and any(run_dir.iterdir()):
+        raise ScenarioError(
+            f"{run_dir} already holds a run. Results from a reused output "
+            "directory cannot be trusted; pass a new --out.")
+    forecast_path.unlink(missing_ok=True)
 
     port, stop, lab = server.serve(scenario, world, run_id, log_path, replicate)
     started = time.time()
@@ -146,12 +153,18 @@ def run_one(scenario, arm, run_id, out_dir, skills_root=None, world=None, env=No
             returncode, status = _launch(scenario, arm, "command", run_dir, run_id, out, env)
             if status == "ok" and returncode != 0:
                 status = f"agent exited {returncode}"
-            if status == "ok" and not any(r["error"] is None for r in lab.records):
-                status = "harness: the agent never reached the lab"
+            if not any(r["error"] is None for r in lab.records):
+                # no evidence, so nothing to forecast from: scoring its answer
+                # would put a prior-only run into the arm's mean
+                if status == "ok":
+                    status = "harness: the agent never reached the lab"
             elif scenario.forecast:
                 # a truncated or failed run still gets to forecast: what it
                 # concluded from the evidence it did gather is data
                 lab.closed = True
+                # the questions were unknown until now, so anything already
+                # here by this name is not an answer to them
+                (run_dir / "forecast.json").unlink(missing_ok=True)
                 (run_dir / "QUESTIONS.md").write_text(
                     scenario.world_mod.render_questions(world))
                 (run_dir / "questions.json").write_text(

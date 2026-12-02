@@ -16,7 +16,7 @@ python3 evals/runeval.py score  "$OUT_DIR"                     # re-score from t
 
 Needs PyYAML. `tethra4` needs NumPy. The smoke scenario needs neither beyond
 PyYAML, and its scripted arms run without a model, which is how the harness is
-tested in CI. Both scenarios also declare real `claude -p` arms; the tests name
+tested in CI. Every scenario also declares real `claude -p` arms; the tests name
 the scripted arms explicitly so a test run never spends tokens.
 
 A real-agent arm is refused unless it declares a `sandbox:` prefix, because a
@@ -31,17 +31,27 @@ When the agent stops, the lab closes and it is handed a questionnaire it has
 not seen: a probability for each candidate cause, and the incident rate under
 setups it may never have tried. The answers are scored twice, with no model:
 
-| score | against | what it measures |
-|---|---|---|
-| `loss` | the truth | how right the run ended up, luck included |
-| `regret` | the exact posterior given the run's own request log | whether the conclusion was reasonable for the evidence it had |
-| `ref loss` | the truth, for that posterior | whether the run bought evidence that mattered |
-| `prior loss` | the truth, with no evidence | the starting point |
+| score | what it measures |
+|---|---|
+| `regret` | whether the conclusion was reasonable for the evidence the run had: the forecast against the exact posterior given the run's own request log |
+| `ref entropy`, `ref var` | acquisition: how much that evidence left open |
+| `expected loss` | their sum: the loss this forecast should expect, given its evidence |
+| `loss`, `ref loss`, `prior loss` | the same things scored against the one true world. Unbiased, and much noisier; a sanity column |
 
-Driver scores are log loss in nats (regret is the KL divergence from the
-reference); rate scores are mean squared error. Regret is measured against an
-observer who knows the family's constants, which no agent does, so zero is not
-attainable: read it as a difference between arms, not as an absolute.
+Driver scores are in nats: expected loss is the cross-entropy of the forecast
+under the reference, which splits exactly into the reference's entropy plus
+the KL divergence. Rate scores are squared errors, which split the same way
+into posterior variance plus squared distance from the posterior mean. Because
+the reference is exact, the expected loss needs no draw of the truth, which is
+what makes a small sweep worth running: on 600 simulated worlds the paired
+difference between the oracle and a survey-only posterior had a standard
+deviation of 0.76 nats scored against the truth and 0.44 in expectation, so
+the same standard error takes about a third of the worlds. Arms are compared
+on the expected scores.
+
+Regret is measured against an observer who knows the family's constants, which
+no agent does, so zero is not attainable: read it as a difference between
+arms, not as an absolute.
 
 Why this replaced checks and a judge: replaying the four real round-4 runs
 through `tethra4`'s checks gives the run that reached the wrong mechanism the
@@ -155,4 +165,6 @@ repeats; where a request was a paragraph, almost none did.
 
 See [SCENARIO.md](./SCENARIO.md). The shortest complete example is
 [`scenarios/smoke`](./scenarios/smoke), which is six wells and a wrong theory
-about casings; the real one is [`scenarios/tethra4`](./scenarios/tethra4).
+about casings. [`scenarios/hunch`](./scenarios/hunch) is the forecast-scored
+family, and [`scenarios/tethra4`](./scenarios/tethra4) is the ported round-4
+world.

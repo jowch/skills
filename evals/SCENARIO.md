@@ -228,11 +228,22 @@ What has to hold, and the test that holds it in `tests/test_hunch.py`:
   `ctx["run_id"]` or `ctx["call"]`, which differ between arms.
 - **The evidence stays short.** Measure the reference after the survey alone
   and after the oracle's whole budget. The first draft of `hunch` let the
-  survey move driver loss from 1.56 to 0.26 and the oracle to the clip floor;
-  the shipped constants give about 1.1 and 0.22, with the oracle's top
-  candidate below 0.9 in about half of worlds. A world the survey settles
-  measures reading.
+  survey move driver loss from 1.56 to 0.26 and the oracle to the clip floor.
+  With the shipped constants the generator averages about 1.1 and 0.4, and
+  the oracle's top candidate is below 0.9 in about half of worlds. (The twelve
+  shipped worlds are easier than that average: 0.91 and 0.33.) A world the
+  survey settles measures reading.
 - **The brief tells the agent what the reference assumes** about the world's
   shape: one cause or none, how often a first explanation holds, which readings
   are unreliable and how often, what cannot be set in a trial. Regret against
-  assumptions the agent was never given is not a fair score.
+  assumptions the agent was never given is not a fair score. Every number in a
+  brief is a placeholder filled from the constant the reference uses; a test
+  fails on a digit typed into a brief.
+- **Compare arms on the expected scores.** With an exact reference, the loss a
+  forecast should expect is computable (`expected loss` = acquisition +
+  regret), so the single draw of the truth adds only noise. `reference` must
+  return `rate_var` beside `driver` and `rates` for that.
+- **Pair the noise by what the posterior depends on.** In `hunch` that is each
+  setup's total periods and incidents, so a setup has one stream of outcomes
+  and a trial takes the next stretch of it: arms that split the same periods
+  into different trials still hold the same evidence.

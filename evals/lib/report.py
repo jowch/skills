@@ -6,14 +6,17 @@ agent did, counted from the log; the second is pass/fail on the scenario's own
 checks. Anything a model judged goes in a third table, clearly labelled, so it
 is never confused with the first two.
 
-A forecast-scored sweep adds its own section: the eight forecast scores per run,
+A forecast-scored sweep adds its own section: the forecast scores per run,
 their means per arm, and each arm's paired difference from the first arm.
 """
 import math
 
 from .forecast import SCORES
 
-PAIRED = ["driver_loss", "driver_regret", "rate_loss", "rate_regret"]
+# Arms are compared on the scores computed in expectation under the reference,
+# not on the ones scored against the single true world: same mean, less noise.
+PAIRED = ["driver_expected_loss", "driver_regret", "driver_ref_entropy",
+          "rate_expected_loss", "rate_regret", "rate_ref_var"]
 
 
 def _probe_names(runs):
@@ -46,34 +49,41 @@ def paired(runs, arm, base, score):
     where both arms were scored, replicates averaged first. Differences are
     then averaged within a world before the standard error is taken, because
     two skins of one world share its data and are not independent: n is worlds.
-    -> (mean, se | None, n)"""
-    by, world = {}, {}
+    `dropped` counts variants where either arm ran and they could not be
+    compared; if forecasts go missing on the hard worlds, the rest are a
+    selected sample.  -> (mean | None, se | None, n, dropped)"""
+    by, world, ran = {}, {}, set()
     for r in runs:
+        if r["arm"] in (arm, base):
+            ran.add(r["variant"])
         if "error" not in r["forecast"]:
             by.setdefault((r["arm"], r["variant"]), []).append(r["forecast"][score])
             world[r["variant"]] = r.get("world_seed", r["variant"])
+    both = [v for v in ran if (arm, v) in by and (base, v) in by]
     per_world = {}
-    for (a, v) in by:
-        if a == arm and (base, v) in by:
-            per_world.setdefault(world[v], []).append(_mean(by[arm, v]) - _mean(by[base, v]))
+    for v in both:
+        per_world.setdefault(world[v], []).append(_mean(by[arm, v]) - _mean(by[base, v]))
     diffs = [_mean(d) for d in per_world.values()]
+    dropped = len(ran) - len(both)
     if not diffs:
-        return None, None, 0
+        return None, None, 0, dropped
     mean, n = _mean(diffs), len(diffs)
     if n < 2:
-        return mean, None, n
+        return mean, None, n, dropped
     sd = math.sqrt(sum((d - mean) ** 2 for d in diffs) / (n - 1))
-    return mean, sd / math.sqrt(n), n
+    return mean, sd / math.sqrt(n), n, dropped
 
 
 def forecast_section(runs):
     short = [s.replace("driver_", "d ").replace("rate_", "r ").replace("_", " ")
              for s in SCORES]
     lines = ["## Forecasts", "",
-             "`loss` is against the truth; `regret` is against the reference "
-             "posterior for the evidence the run itself gathered; `ref` and `prior` "
-             "are what that reference and the prior would have scored. d = driver "
-             "(log loss, nats), r = rates (mean squared error). Lower is better.", ""]
+             "d = driver (nats), r = rates (squared error). Lower is better. "
+             "`expected loss` = `regret` + what the evidence left open "
+             "(`ref entropy`, `ref var`), all computed under the reference "
+             "posterior for the evidence the run itself gathered. `loss`, "
+             "`ref loss` and `prior loss` score the forecast, that reference and "
+             "the prior against the one true world: same means, more noise.", ""]
     rows = []
     for r in runs:
         f = r["forecast"]
@@ -99,16 +109,18 @@ def forecast_section(runs):
     if len(arms) > 1:
         lines += [f"### Paired difference vs {arms[0]}", "",
                   f"arm minus {arms[0]}, on the same worlds; mean ± standard error "
-                  "over the worlds where both were scored (n). Negative is better.", ""]
+                  "over the worlds where both were scored (n). Negative is better. "
+                  "`dropped` is the variants left out because a forecast was "
+                  "missing: if it is not 0, the rest are a selected sample.", ""]
         rows = []
         for a in arms[1:]:
-            row = [a]
+            row, dropped = [a], 0
             for s in PAIRED:
-                mean, se, n = paired(runs, a, arms[0], s)
+                mean, se, n, dropped = paired(runs, a, arms[0], s)
                 row.append("—" if mean is None else
                            f"{mean:+.3f} ± {'?' if se is None else format(se, '.3f')} ({n})")
-            rows.append(row)
-        lines += [table(rows, ["arm"] + PAIRED), ""]
+            rows.append(row + [dropped])
+        lines += [table(rows, ["arm"] + PAIRED + ["dropped"]), ""]
     return lines
 
 

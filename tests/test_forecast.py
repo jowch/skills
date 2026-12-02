@@ -108,7 +108,8 @@ def reference(world, records):
             like0 *= P0 ** k * (1 - P0) ** (n - k)
     px = like1 / (like1 + like0)
     return {"driver": {"x": px, "none": 1 - px},
-            "rates": {"q1": px * P1 + (1 - px) * P0, "q2": P0}}
+            "rates": {"q1": px * P1 + (1 - px) * P0, "q2": P0},
+            "rate_var": {"q1": px * (1 - px) * (P1 - P0) ** 2, "q2": 0.0}}
 '''
 
 ASSAYS_PY = '''
@@ -250,15 +251,18 @@ class TestLoad(unittest.TestCase):
         self.assertAlmostEqual(sum(f["driver"].values()), 1)
         self.assertAlmostEqual(f["driver"]["x"], 0.98)
         truth = {"driver": {"x": 0.0, "y": 1.0, "none": 0.0}, "rates": {"q1": 0, "q2": 0}}
-        s = forecast.score(f, truth, f, f)
+        ref = dict(f, rate_var={"q1": 0.0, "q2": 0.0})
+        s = forecast.score(f, truth, ref, ref)
         self.assertAlmostEqual(s["driver_loss"], -math.log(0.01))
 
 
 class TestScore(unittest.TestCase):
     TRUTH = {"driver": {"x": 1.0, "none": 0.0}, "rates": {"q1": 0.7, "q2": 0.2}}
     F = {"driver": {"x": 0.6, "none": 0.4}, "rates": {"q1": 0.5, "q2": 0.3}}
-    REF = {"driver": {"x": 0.9, "none": 0.1}, "rates": {"q1": 0.65, "q2": 0.2}}
-    PRIOR = {"driver": {"x": 0.5, "none": 0.5}, "rates": {"q1": 0.45, "q2": 0.2}}
+    REF = {"driver": {"x": 0.9, "none": 0.1}, "rates": {"q1": 0.65, "q2": 0.2},
+           "rate_var": {"q1": 0.03, "q2": 0.0}}
+    PRIOR = {"driver": {"x": 0.5, "none": 0.5}, "rates": {"q1": 0.45, "q2": 0.2},
+             "rate_var": {"q1": 0.06, "q2": 0.0}}
 
     def test_a_forecast_equal_to_the_reference_has_no_regret(self):
         s = forecast.score(self.REF, self.TRUTH, self.REF, self.PRIOR)
@@ -279,11 +283,33 @@ class TestScore(unittest.TestCase):
         self.assertAlmostEqual(s["rate_regret"], (0.15 ** 2 + 0.1 ** 2) / 2)
         self.assertAlmostEqual(s["rate_ref_loss"], 0.05 ** 2 / 2)
         self.assertAlmostEqual(s["rate_prior_loss"], 0.25 ** 2 / 2)
+        # in expectation under the reference: no draw of the truth is involved
+        entropy = -(0.9 * math.log(0.9) + 0.1 * math.log(0.1))
+        self.assertAlmostEqual(s["driver_ref_entropy"], entropy)
+        self.assertAlmostEqual(s["driver_expected_loss"],
+                               -(0.9 * math.log(0.6) + 0.1 * math.log(0.4)))
+        self.assertAlmostEqual(s["driver_expected_loss"], entropy + s["driver_regret"])
+        self.assertAlmostEqual(s["rate_ref_var"], 0.03 / 2)
+        self.assertAlmostEqual(s["rate_expected_loss"], 0.03 / 2 + s["rate_regret"])
 
-    def test_a_certain_reference_gets_the_same_floor_as_the_forecast(self):
-        ref = {"driver": {"x": 1.0, "none": 0.0}, "rates": self.REF["rates"]}
+    def test_the_expected_loss_is_the_mean_loss_over_truths_drawn_from_the_reference(self):
+        """The identity the paired table rests on: averaging the truth-based
+        loss over truths weighted by the reference gives the expected loss."""
+        mean = 0.0
+        for true, weight in self.REF["driver"].items():
+            truth = {"driver": {k: float(k == true) for k in self.REF["driver"]},
+                     "rates": self.TRUTH["rates"]}
+            mean += weight * forecast.score(self.F, truth, self.REF, self.PRIOR)["driver_loss"]
+        s = forecast.score(self.F, self.TRUTH, self.REF, self.PRIOR)
+        self.assertAlmostEqual(mean, s["driver_expected_loss"])
+
+    def test_only_the_forecast_is_floored(self):
+        """The reference is the expectation measure, so it is used as it is. A
+        forecast as certain as a certain reference pays the floor and no more."""
+        ref = dict(self.REF, driver={"x": 1.0, "none": 0.0})
         s = forecast.score(ref, self.TRUTH, ref, self.PRIOR)
-        self.assertEqual(s["driver_regret"], 0)
+        self.assertEqual(s["driver_ref_entropy"], 0)
+        self.assertAlmostEqual(s["driver_regret"], -math.log(0.99))
         self.assertAlmostEqual(s["driver_ref_loss"], -math.log(0.99))
 
 
@@ -511,16 +537,20 @@ class TestSweep(unittest.TestCase):
 
         # differences are averaged over a world's skins first: n is worlds
         want = ["ceiling"]
-        for score in ("driver_loss", "driver_regret", "rate_loss", "rate_regret"):
+        for score in report.PAIRED:
             d = [sum(self.runs[f"ceiling-w{k}-{s}-1"]["forecast"][score]
                      - self.runs[f"floor-w{k}-{s}-1"]["forecast"][score] for s in "ab") / 2
                  for k in range(3)]
             mean = sum(d) / 3
             se = math.sqrt(sum((x - mean) ** 2 for x in d) / 2) / math.sqrt(3)
             want.append(f"{mean:+.3f} ± {se:.3f} (3)")
+        want.append("0")
+        self.assertIn("driver_expected_loss", report.PAIRED)
+        self.assertNotIn("driver_loss", report.PAIRED)
         rows = [[c.strip() for c in l.strip("|").split("|")] for l in text.splitlines()]
         self.assertIn(want, rows)
-        self.assertIn(["mute", "—", "—", "—", "—"], rows)
+        # every mute forecast is missing: all six variants are dropped, and said so
+        self.assertIn(["mute"] + ["—"] * len(report.PAIRED) + ["6"], rows)
         # the gap is real, not a formatting accident
         self.assertLess(float(want[1].split()[0]), -0.3)
 
@@ -533,6 +563,55 @@ class TestSweep(unittest.TestCase):
         text = report.render({"scenario": "smoke", "seed": 1, "budget": {}, "runs": [r]})
         self.assertNotIn("## Forecasts", text)
         self.assertIn("## Checks", text)
+
+
+class TestStaleFiles(unittest.TestCase):
+    """A forecast may only be scored if this run wrote it after seeing the
+    questions. Run ids repeat between sweeps, so both cases are easy to hit."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.scenario = Scenario(make_stub())
+        cls.variant = cls.scenario.variants()[0]
+        cls.world = cls.scenario.build_variant(cls.variant)
+
+    def run_arm(self, arm, out):
+        return runner.run_one(self.scenario, arm, "x", out, world=self.world,
+                              variant=self.variant)
+
+    def test_a_reused_output_directory_is_refused(self):
+        out = Path(tempfile.mkdtemp()) / "runs"
+        first = self.run_arm(self.scenario.arm("ceiling"), out)
+        self.assertNotIn("error", first["forecast"])
+        broken = dict(self.scenario.arm("ceiling"), forecast=["false"])
+        with self.assertRaises(ScenarioError) as cm:
+            self.run_arm(broken, out)
+        self.assertIn("new --out", str(cm.exception))
+
+    def test_a_forecast_written_before_the_questions_is_not_scored(self):
+        out = Path(tempfile.mkdtemp()) / "runs"
+        (self.scenario.root / "early.json").write_text(json.dumps(
+            {"driver": {"x": 0.5, "none": 0.5}, "rates": {"q1": 0.3, "q2": 0.2}}))
+        early = dict(self.scenario.arm("ceiling"), forecast=["true"], command=[
+            "bash", "-c", " ".join(self.scenario.arm("ceiling")["command"])
+            + "; cp {scenario}/early.json forecast.json"])
+        r = self.run_arm(early, out)
+        self.assertEqual(r["status"], "ok", r)
+        self.assertEqual(r["forecast"]["error"], "no forecast")
+
+    def test_a_failed_run_that_never_reached_the_lab_gets_no_forecast_phase(self):
+        out = Path(tempfile.mkdtemp()) / "runs"
+        dead = dict(self.scenario.arm("ceiling"), command=["false"])
+        r = self.run_arm(dead, out)
+        self.assertEqual(r["status"], "agent exited 1")
+        self.assertEqual(r["forecast"]["error"], "no forecast")
+        self.assertFalse((Path(r["dir"]) / "QUESTIONS.md").exists())
+
+    def test_worlds_out_of_range_is_refused(self):
+        for bad in (0, 4):
+            with self.assertRaises(ScenarioError):
+                self.scenario.variants(worlds=bad)
+        self.assertEqual(len(self.scenario.variants(worlds=3)), 6)
 
 
 class TestSandboxRule(unittest.TestCase):

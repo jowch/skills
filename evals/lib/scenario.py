@@ -126,8 +126,11 @@ class Scenario:
         if unknown:
             raise ScenarioError(f"{self.name}: no skin named {', '.join(unknown)}. "
                                 f"Skins: {', '.join(self.skins) or '(none declared)'}")
+        if worlds is not None and not 1 <= worlds <= self.worlds:
+            raise ScenarioError(f"{self.name}: --worlds must be from 1 to {self.worlds}, "
+                                f"not {worlds}")
         out = []
-        for k in range(min(worlds or self.worlds, self.worlds)):
+        for k in range(worlds or self.worlds):
             for skin in skins or self.skins or [None]:
                 out.append({"id": f"w{k}-{skin}" if skin else f"w{k}", "k": k,
                             "seed": world_seed(self.seed, k), "skin": skin})

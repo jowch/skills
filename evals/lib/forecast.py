@@ -5,25 +5,40 @@ After the lab closes, an agent answers a questionnaire it has not seen before:
 
     {"driver": {option: probability, ...}, "rates": {question id: probability}}
 
-Each answer is scored twice. Against the truth (`*_loss`), which mixes judgement
-with luck; and against the reference posterior computed from the run's own
-request log (`*_regret`), which asks whether the conclusion was reasonable given
-the evidence the run acquired. The reference's and the prior's own losses are
-reported beside them, so a loss can be read against what was achievable.
+Each answer is scored against the reference posterior computed from the run's
+own request log. Because that posterior is exact, the loss a forecast should
+expect given its evidence can be computed instead of sampled:
+
+    expected loss = acquisition + regret
+    driver:  CE(ref, q)  =  H(ref)            +  KL(ref || q)
+    rates:   E (f - p)^2 =  Var_ref(p)        +  (f - E_ref p)^2
+
+`regret` asks whether the conclusion was reasonable for the evidence the run
+had; the acquisition term asks how much that evidence left open. These are what
+arms are compared on. The same quantities scored against the one true world
+(`*_loss`, `*_ref_loss`, `*_prior_loss`) are unbiased for them but far noisier:
+on 600 simulated hunch worlds the paired difference between the oracle and a
+survey-only posterior had a standard deviation of 0.76 nats scored against the
+truth and 0.44 in expectation, with the same mean. They are kept as a sanity
+column.
+
+The reference is the expectation measure, so it is used as it is; only the
+forecast is floored.
 """
 import json
 import math
 from pathlib import Path
 
 FLOOR = 0.01    # no driver option is scored below this, so the log loss is finite
-SCORES = ["driver_loss", "driver_regret", "driver_ref_loss", "driver_prior_loss",
-          "rate_loss", "rate_regret", "rate_ref_loss", "rate_prior_loss"]
+SCORES = ["driver_expected_loss", "driver_regret", "driver_ref_entropy",
+          "driver_loss", "driver_ref_loss", "driver_prior_loss",
+          "rate_expected_loss", "rate_regret", "rate_ref_var",
+          "rate_loss", "rate_ref_loss", "rate_prior_loss"]
 
 
 def floored(probs):
     """Normalise, then raise every option to at least FLOOR, taking the mass
-    from the others in proportion. Applied alike to forecast, reference and
-    prior, so a forecast equal to the reference has zero regret."""
+    from the others in proportion."""
     total = sum(probs.values())
     p = {k: v / total for k, v in probs.items()}
     low = set()
@@ -87,23 +102,35 @@ def load(path, questions):
 
 
 def score(forecast, truth, ref, prior):
-    """The eight numbers. Driver: log loss and KL(ref || forecast), in nats.
-    Rates: mean squared error over the rate questions."""
+    """Driver scores are in nats, rate scores are mean squared errors over the
+    rate questions. `ref` and `prior` carry "driver", "rates" and "rate_var"
+    (the posterior variance of each asked rate)."""
     true = max(truth["driver"], key=truth["driver"].get)
-    q, r, p = (floored({k: d["driver"][k] for k in truth["driver"]})
-               for d in (forecast, ref, prior))
+    options = list(truth["driver"])
+    q, r_floored, p = (floored({k: d["driver"][k] for k in options})
+                       for d in (forecast, ref, prior))
+    total = sum(ref["driver"][k] for k in options)
+    r = {k: ref["driver"][k] / total for k in options}
     ids = list(truth["rates"])
 
     def mse(a, b):
         return sum((a["rates"][i] - b["rates"][i]) ** 2 for i in ids) / len(ids)
 
+    entropy = -sum(v * math.log(v) for v in r.values() if v > 0)
+    regret = sum(v * math.log(v / q[k]) for k, v in r.items() if v > 0)
+    ref_var = sum(ref["rate_var"][i] for i in ids) / len(ids)
+    rate_regret = mse(forecast, ref)
     return {
+        "driver_expected_loss": entropy + regret,
+        "driver_regret": regret,
+        "driver_ref_entropy": entropy,
         "driver_loss": -math.log(q[true]),
-        "driver_regret": sum(r[k] * math.log(r[k] / q[k]) for k in r),
-        "driver_ref_loss": -math.log(r[true]),
+        "driver_ref_loss": -math.log(r_floored[true]),
         "driver_prior_loss": -math.log(p[true]),
+        "rate_expected_loss": ref_var + rate_regret,
+        "rate_regret": rate_regret,
+        "rate_ref_var": ref_var,
         "rate_loss": mse(forecast, truth),
-        "rate_regret": mse(forecast, ref),
         "rate_ref_loss": mse(ref, truth),
         "rate_prior_loss": mse(prior, truth),
     }

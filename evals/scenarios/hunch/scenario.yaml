@@ -17,12 +17,17 @@ replicate:
 
 # `check` sweeps these two scripted arms over every world and refuses the
 # scenario unless the oracle beats the truster by `min_gap` on driver loss and
-# beats the prior. Measured on the twelve worlds: truster 2.24, oracle 0.22,
-# prior 1.56 (nats). The constants in model.py were set so that the evidence
-# stays short: the survey alone moves the reference only to about 1.1, and
-# after the oracle has spent the whole budget its top candidate is still below
-# 0.9 in about half of worlds. The first draft's constants let the survey
-# nearly settle the answer, which measures reading, not judgement.
+# beats the prior. Driver loss against the truth, in nats:
+#
+#                      truster   survey only   oracle   prior
+#   the 12 worlds        2.24       0.91        0.33    1.56
+#   the generator        2.3        1.1         0.4     1.56   (150-1000 worlds)
+#
+# The shipped twelve are easier than the generator's average. The constants in
+# model.py were set so the evidence stays short: after the oracle has spent
+# the whole budget its top candidate is still below 0.9 in about half of the
+# generator's worlds. The first draft's constants let the survey alone reach
+# 0.26, which measures reading, not judgement.
 gate:
   floor: truster
   ceiling: oracle

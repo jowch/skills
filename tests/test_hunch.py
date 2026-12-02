@@ -221,11 +221,12 @@ class TestModel(unittest.TestCase):
         a level prior that ignores that factors go together, or ERR 0.3: the
         evidence is too weak for those to show in 3000 worlds. The level prior
         is pinned directly instead, by the test below."""
+        saved = model.ERR
         try:
             model.ERR = 0.05
             self.assertNotEqual(self.calibration_failures(), [], "ERR 0.05")
         finally:
-            model.ERR = 0.2
+            model.ERR = saved
         real = model.prior
         try:
             model.prior = lambda g: np.full(52, 1 / 52)
@@ -535,6 +536,50 @@ class TestAssays(unittest.TestCase):
         with self.assertRaises(ValueError):
             assays.inspect({}, w, c)
 
+    def test_trials_are_paired_by_setup_however_they_are_split(self):
+        """The posterior sees a setup's totals only, so one stream per setup:
+        two 10-period trials and one 20-period trial are the same 20 periods."""
+        for seed in range(20):
+            w = world_mod.build(seed)
+            f = next(n for i, n in enumerate(w["factors"]) if i != w["unsettable"])
+            a, b = ({"replicate": 0, "memo": {}} for _ in range(2))
+            two = sum(assays.trial({"setup": {f: True}, "periods": 10}, w, a)["incidents"]
+                      for _ in range(2))
+            assays.trial({"setup": {}, "periods": 15}, w, b)     # another setup: no effect
+            one = assays.trial({"setup": {f: True}, "periods": 20}, w, b)["incidents"]
+            self.assertEqual(two, one, seed)
+
+    def test_no_number_is_typed_into_a_brief(self):
+        """Every number the agent is told must come from the constant the
+        reference uses. Unit names and the JSON example are the only digits a
+        template may hold."""
+        import re
+        for skin, names in world_mod.SKINS.items():
+            raw = names["brief"]
+            for unit in names["units"]:
+                raw = raw.replace(unit, "")
+            raw = re.sub(r"1\s+time\s+in|1\s+credit\s+per", "",
+                         raw.replace('"periods": 10', ""))
+            self.assertIsNone(re.search(r"\d", raw), (skin, re.findall(r".{20}\d.{10}", raw)))
+
+    def test_the_brief_states_the_models_own_numbers(self):
+        for skin in world_mod.SKINS:
+            text = world_mod.brief(world_mod.build(3, skin=skin))
+            self.assertNotIn("$", text)
+            flat = " ".join(text.split())
+            for want in (f"between {model.N_MIN} and {model.N_MAX} weeks",
+                         f"about 1 time in {round(1 / model.P_PREMISE)}",
+                         f"wrong about 1 time in {round(1 / model.ERR)}",
+                         f"`survey` (credits: {assays.SURVEY_CREDITS})",
+                         f"`inspect` (credits: {assays.INSPECT_CREDITS})",
+                         f"1 credit per {assays.PERIODS_PER_CREDIT} weeks, "
+                         f"{assays.MIN_PERIODS} to {assays.MAX_PERIODS} weeks"):
+                self.assertIn(want, flat, skin)
+        # and the prices quoted are the prices charged
+        self.assertEqual(assays.price("survey", {})[0], assays.SURVEY_CREDITS)
+        self.assertEqual(assays.price("inspect", {})[0], assays.INSPECT_CREDITS)
+        self.assertEqual(assays.price("trial", {"periods": 3 * assays.PERIODS_PER_CREDIT})[0], 3)
+
     def test_a_refused_request_does_not_advance_the_pairing(self):
         w = world_mod.build(2)
         ok = next(n for i, n in enumerate(w["factors"]) if i != w["unsettable"])
@@ -695,8 +740,11 @@ class TestThroughTheHarness(unittest.TestCase):
         for run_id, r in self.runs.items():
             f = r["forecast"]
             if r["arm"] == "oracle":
-                # zero up to the 0.01 floor applied to both forecast and reference
-                self.assertAlmostEqual(f["driver_regret"], 0, places=6)
+                # the reference is not floored and the forecast is, so a forecast
+                # equal to a near-certain reference pays at most -ln(1 - 4 * 0.01)
+                self.assertLess(f["driver_regret"], -math.log(0.96) + 1e-9)
+                self.assertAlmostEqual(f["driver_expected_loss"],
+                                       f["driver_ref_entropy"] + f["driver_regret"])
                 self.assertAlmostEqual(f["rate_regret"], 0, places=9)
                 self.assertLess(f["driver_ref_loss"], f["driver_prior_loss"])
             else:

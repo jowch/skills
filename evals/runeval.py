@@ -18,8 +18,8 @@ Options for `run`:
     --worlds N          forecast-scored scenarios: only the first N worlds
     --skins a,b         forecast-scored scenarios: only these skins
 
-The world is built once per sweep, so every arm sees the same data. The hidden
-state and the truth never enter a run directory.
+Each world is built once per sweep and shared by every arm, so arms see the
+same data. The hidden state and the truth never enter a run directory.
 """
 import argparse
 import json

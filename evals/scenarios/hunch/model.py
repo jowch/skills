@@ -4,16 +4,21 @@
 Four binary factors, twelve units, at most one factor that raises the incident
 rate. Everything here is index-based and pure: no names, no I/O, no state. The
 world draws from this model, the lab answers from it, and a forecast is scored
-against the posterior computed here, so the generator's constants and the
-likelihood's constants are the same objects.
+against the posterior computed here. world.py, assays.py and baseline.py each
+load their own copy of this file, so the generator and the likelihood read the
+same source, not the same objects: the tests rely on that to change one copy's
+likelihood while the generator keeps the real one.
 """
+import hashlib
 import itertools
+import json
 import math
 
 import numpy as np
 
 F = 4                 # factors
 U = 12                # units
+P_PREMISE = 1 / 3     # chance the brief's premise names the real driver
 ERR = 0.2             # chance one reading of an unreliable factor is wrong
 AGREE = 0.8           # chance a factor's level equals its unit's latent type
 BASES = (0.15, 0.20, 0.25, 0.30)
@@ -21,6 +26,12 @@ EFFS = (0.10, 0.15, 0.20)
 N_MIN, N_MAX = 4, 16  # periods of history per unit, inclusive
 
 LEVELS = list(itertools.product((0, 1), repeat=F))   # the 16 level vectors
+
+
+def stable_seed(*parts):
+    """A seed that does not move between processes (`hash()` is salted)."""
+    raw = json.dumps(parts, sort_keys=True, default=str).encode()
+    return int(hashlib.blake2b(raw, digest_size=8).hexdigest(), 16)
 
 
 def hypotheses():
@@ -31,14 +42,15 @@ def hypotheses():
 
 def prior(premise):
     """The generator's prior given the premise: the premise factor is the
-    driver one time in three; the other three factors and "none" share the
-    rest equally. Uniform over base and eff within a driver."""
+    driver with probability P_PREMISE; the other three factors and "none"
+    share the rest equally. Uniform over base and eff within a driver."""
+    other = (1 - P_PREMISE) / F
     w = []
     for d, _, _ in hypotheses():
         if d is None:
-            w.append(1 / 6 / len(BASES))
+            w.append(other / len(BASES))
         else:
-            w.append((1 / 3 if d == premise else 1 / 6) / (len(BASES) * len(EFFS)))
+            w.append((P_PREMISE if d == premise else other) / (len(BASES) * len(EFFS)))
     return np.array(w)
 
 

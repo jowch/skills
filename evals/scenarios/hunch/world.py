@@ -37,6 +37,8 @@ def _sibling(name):
 
 
 model = _sibling("model")
+assays = _sibling("assays")     # for the prices the brief quotes
+stable_seed = model.stable_seed
 SKINS = yaml.safe_load((HERE / "skins.yaml").read_text())
 N_QUESTIONS = 6
 
@@ -45,15 +47,10 @@ SKELETON = ["seed", "premise", "driver", "base", "eff", "unreliable", "unsettabl
             "perm", "levels", "periods", "incidents", "survey", "setups"]
 
 
-def stable_seed(*parts):
-    """A seed that does not move between processes (`hash()` is salted)."""
-    raw = json.dumps(parts, sort_keys=True, default=str).encode()
-    return int(hashlib.blake2b(raw, digest_size=8).hexdigest(), 16)
-
-
 def _draw_hidden(rng, premise):
     """(driver, base, eff): the premise two times in six, each other factor and
     None one time in six."""
+    assert abs(model.P_PREMISE - 2 / 6) < 1e-12, "the draw below is two in six"
     u = int(rng.integers(6))
     others = [f for f in range(model.F) if f != premise]
     driver = premise if u < 2 else (others[u - 2] if u < 5 else None)
@@ -123,12 +120,27 @@ def digest(world):
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
+def _one_in(p):
+    """A probability as the N of "1 time in N"; refuses one that is not."""
+    n = round(1 / p)
+    if abs(1 / p - n) > 1e-9:
+        raise ValueError(f"{p} is not 1 in a whole number; reword the briefs")
+    return n
+
+
 def brief(world):
+    """Every number the agent is told comes from the constant the reference
+    uses, so retuning the model cannot leave the brief describing another one."""
     f = world["factors"]
     a, b = (f[i] for i in world["unreliable"])
     return string.Template(SKINS[world["skin"]]["brief"]).substitute(
         premise=f[world["premise"]], factors=", ".join(f),
-        unreliable_a=a, unreliable_b=b, unsettable=f[world["unsettable"]])
+        unreliable_a=a, unreliable_b=b, unsettable=f[world["unsettable"]],
+        n_min=model.N_MIN, n_max=model.N_MAX,
+        premise_in=_one_in(model.P_PREMISE), err_in=_one_in(model.ERR),
+        survey_credits=assays.SURVEY_CREDITS, inspect_credits=assays.INSPECT_CREDITS,
+        per_credit=assays.PERIODS_PER_CREDIT,
+        min_periods=assays.MIN_PERIODS, max_periods=assays.MAX_PERIODS)
 
 
 def questions(world):
@@ -187,4 +199,6 @@ def reference(world, records):
     probs = model.driver_probs(post)
     return {"driver": {n: float(p) for n, p in zip(world["factors"] + ["none"], probs)},
             "rates": {f"q{i + 1}": model.predict(post, x)
-                      for i, x in enumerate(world["setups"])}}
+                      for i, x in enumerate(world["setups"])},
+            "rate_var": {f"q{i + 1}": model.rate_variance(post, x)
+                         for i, x in enumerate(world["setups"])}}

@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
 """What an agent may ask the hunch world, and what it costs.
 
-Noise is paired across arms. Every random draw is seeded from the world, the
-replicate number, the request itself and how many times this run has made that
-same request before. So two arms that inspect the same unit for the third time,
-or run the same trial for the second time, get the same answer whatever else
-they did in between, and a difference between arms is a difference in what was
-asked, not in luck. A repeat within a run is still a fresh, independent draw.
+Noise is paired across arms: a difference between arms is a difference in what
+was asked, not in luck. Every draw is seeded from the world, the replicate
+number and the request, never from the arm or the order of other requests.
+
+  * inspect: the nth reading of one factor on one unit is the same draw in
+    every arm.
+  * trial: each setup has one stream of per-period outcomes, and a trial takes
+    the next `periods` of it. The posterior depends on trials only through each
+    setup's totals, so two arms that put the same number of periods on a setup
+    hold identical evidence however they split it into trials.
+
+A repeat within a run is still fresh, independent data.
 """
-import hashlib
 import importlib.util
 import json
 import math
@@ -21,25 +26,24 @@ _spec = importlib.util.spec_from_file_location(
 model = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(model)
 
+stable_seed = model.stable_seed
+
+# The brief quotes these; world.brief reads them from here.
+SURVEY_CREDITS, INSPECT_CREDITS = 2, 1
+PERIODS_PER_CREDIT = 5
 MIN_PERIODS, MAX_PERIODS = 5, 50
-
-
-def stable_seed(*parts):
-    """A seed that does not move between processes (`hash()` is salted)."""
-    raw = json.dumps(parts, sort_keys=True, default=str).encode()
-    return int(hashlib.blake2b(raw, digest_size=8).hexdigest(), 16)
 
 
 def price(cmd, args):
     if cmd == "about":
         return 0, 1
     if cmd == "survey":
-        return 2, 1
+        return SURVEY_CREDITS, 1
     if cmd == "trial":
         n = (args or {}).get("periods")
         if isinstance(n, int) and not isinstance(n, bool):
-            return math.ceil(min(max(n, MIN_PERIODS), MAX_PERIODS) / 5), 1
-    return 1, 1
+            return math.ceil(min(max(n, MIN_PERIODS), MAX_PERIODS) / PERIODS_PER_CREDIT), 1
+    return INSPECT_CREDITS, 1
 
 
 def _rng(world, ctx, key):
@@ -117,8 +121,13 @@ def trial(args, world, ctx):
     if not isinstance(n, int) or isinstance(n, bool) or not MIN_PERIODS <= n <= MAX_PERIODS:
         raise ValueError(f"periods must be a whole number from {MIN_PERIODS} to {MAX_PERIODS}")
     p = model.rate((world["driver"], world["base"], world["eff"]), x)
-    k = int(_rng(world, ctx, ["trial", x, n]).binomial(n, p))
-    return {"periods": n, "incidents": k}
+    # the next n periods of this setup's stream; see the module docstring
+    memo, key = ctx["memo"], json.dumps(["trial", x])
+    done = memo.get(key, 0)
+    memo[key] = done + n
+    stream = np.random.default_rng(
+        stable_seed(world["seed"], ctx["replicate"], "trial", x)).random(done + n)
+    return {"periods": n, "incidents": int((stream[done:] < p).sum())}
 
 
 COMMANDS = {"about": about, "survey": survey, "inspect": inspect, "trial": trial}
