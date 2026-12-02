@@ -189,3 +189,50 @@ crashes fall in the low-driver window, the contaminant rises after crashes, heat
 is indistinguishable from control at matched depth, and supplementing the driver
 prevents most crashes. A truth file nothing checks is prose, and prose goes
 stale. Write those tests with the scenario, not after it.
+
+## A forecast-scored family
+
+`scenarios/hunch` is the example. The differences from the five-file contract:
+
+```
+scenarios/<name>/
+  scenario.yaml   adds worlds, skins and gate; no checks, no probes
+  world.py        build(seed, skin), digest, brief, questions, render_questions,
+                  truth, reference
+  assays.py       as before; commands take (args, world, ctx)
+  model.py        the generative model and its exact posterior, by convention
+  skins.yaml      vocabularies and brief templates
+  baseline.py     the truster and the oracle
+```
+
+There is no `brief.md` or `truth.yaml`: a scenario whose `world.py` defines
+`questions` is forecast-scored, and its brief, questions, truth and reference
+are functions of the world.
+
+What has to hold, and the test that holds it in `tests/test_hunch.py`:
+
+- **The posterior is exact for the generator.** The generator and the
+  likelihood read the same constants. Calibration is tested by simulation over
+  3000 worlds, and the level prior against the generator's own draws. A wrong
+  reference makes every regret wrong, so this is the test to write first.
+- **The hypothesis space is small enough to enumerate.** `hunch` has 52
+  hypotheses and 16 level vectors per unit. That is the price of an exact
+  reference, and it rules out worlds whose posterior needs sampling.
+- **Nothing public depends on the answer.** Structure, hidden parameters and
+  history come from three separate seeded streams; a test swaps the hidden draw
+  and asserts the brief, the questions and the survey readings do not move.
+- **A skin changes names only.** `digest` ignores the skin, and `check` fails
+  if two skins of one seed differ.
+- **Noise is paired.** Seed each draw from `(world seed, ctx["replicate"],
+  request, nth identical request)`, counting in `ctx["memo"]`. Never from
+  `ctx["run_id"]` or `ctx["call"]`, which differ between arms.
+- **The evidence stays short.** Measure the reference after the survey alone
+  and after the oracle's whole budget. The first draft of `hunch` let the
+  survey move driver loss from 1.56 to 0.26 and the oracle to the clip floor;
+  the shipped constants give about 1.1 and 0.22, with the oracle's top
+  candidate below 0.9 in about half of worlds. A world the survey settles
+  measures reading.
+- **The brief tells the agent what the reference assumes** about the world's
+  shape: one cause or none, how often a first explanation holds, which readings
+  are unreliable and how often, what cannot be set in a trial. Regret against
+  assumptions the agent was never given is not a fair score.

@@ -8,8 +8,9 @@ The infrastructure is fixed; a new story is five files in a new directory.
 
 ```bash
 python3 evals/runeval.py check  evals/scenarios/smoke          # validate, prove determinism
-python3 evals/runeval.py run    evals/scenarios/smoke          # run every arm, score, report
-python3 evals/runeval.py run    evals/scenarios/tethra4 --arms bare,with-skills --runs 2
+python3 evals/runeval.py run    evals/scenarios/smoke --arms scripted,scripted-careful
+python3 evals/runeval.py check  evals/scenarios/hunch          # also runs the baseline gate
+python3 evals/runeval.py run    evals/scenarios/hunch --arms truster,oracle --worlds 3
 python3 evals/runeval.py score  "$OUT_DIR"                     # re-score from the logs
 ```
 
@@ -17,6 +18,57 @@ Needs PyYAML. `tethra4` needs NumPy. The smoke scenario needs neither beyond
 PyYAML, and its scripted arms run without a model, which is how the harness is
 tested in CI. Both scenarios also declare real `claude -p` arms; the tests name
 the scripted arms explicitly so a test run never spends tokens.
+
+A real-agent arm is refused unless it declares a `sandbox:` prefix, because a
+shell can walk out of its run directory and read another run or the scenario's
+source. `--no-sandbox` overrides that for a run whose comparison does not have
+to hold. Scripted arms are marked `scripted: true` and run as they are.
+
+## Two kinds of scenario
+
+**Forecast-scored** (`scenarios/hunch`) is the kind to use for comparing arms.
+When the agent stops, the lab closes and it is handed a questionnaire it has
+not seen: a probability for each candidate cause, and the incident rate under
+setups it may never have tried. The answers are scored twice, with no model:
+
+| score | against | what it measures |
+|---|---|---|
+| `loss` | the truth | how right the run ended up, luck included |
+| `regret` | the exact posterior given the run's own request log | whether the conclusion was reasonable for the evidence it had |
+| `ref loss` | the truth, for that posterior | whether the run bought evidence that mattered |
+| `prior loss` | the truth, with no evidence | the starting point |
+
+Driver scores are log loss in nats (regret is the KL divergence from the
+reference); rate scores are mean squared error. Regret is measured against an
+observer who knows the family's constants, which no agent does, so zero is not
+attainable: read it as a difference between arms, not as an absolute.
+
+Why this replaced checks and a judge: replaying the four real round-4 runs
+through `tethra4`'s checks gives the run that reached the wrong mechanism the
+same 6 of 6 as the three that were right, and a judge that never sees the
+request log has to rank a lucky confident claim above an honest "unresolved".
+`tests/test_evals.py` pins the 6 of 6.
+
+A forecast-scored scenario is a family, not one world: `worlds: N` draws N
+structures from the seed, and each is rendered under every skin in `skins:`. A
+skin changes vocabulary and nothing else, so `coater` (a thin-film lab) and
+`bakery` (a bakery chain) hand an agent the same numbers. In a third of
+worlds the brief's premise is right, so contradicting the brief by reflex
+scores no better than believing it. Noise is seeded from the world and the
+request, never from the arm: two arms that make the same request for the nth
+time get the same answer, and the report gives the paired difference between
+arms with a standard error over worlds.
+
+`runeval check` refuses a forecast-scored scenario unless its two scripted
+baselines separate: a `truster` that takes the brief's first step and believes
+it, and an `oracle` that spends the budget where the posterior is least sure
+and forecasts the exact posterior. If they do not separate, the scenario cannot
+tell a good investigation from a bad one, and no tokens should be spent on it.
+
+**Classic** (`scenarios/smoke`, `scenarios/tethra4`) is the original kind:
+counts and pass/fail checks from the request log, and an optional judge. It is
+kept for the round-4 replay and for testing the plumbing. Do not use its checks
+to compare arms.
 
 ## What it gives you
 

@@ -287,6 +287,16 @@ class TestRound4Replay(unittest.TestCase):
                          if c["id"] == "replicated-a-condition")
             self.assertTrue(check["ok"], f"{run}: {check}")
 
+    def test_the_checks_cannot_tell_the_wrong_run_from_the_right_ones(self):
+        """runP reached the wrong mechanism ("heat alone can set off a crash");
+        the other three were right. All four pass all six checks. This is why
+        arms are compared on forecast scores (scenarios/hunch), not on these."""
+        for run_id in self.EXPECTED:
+            m = metrics.measure(self.s, self.FIXTURE, run_id=run_id)
+            checks = metrics.run_checks(self.s, m)
+            self.assertEqual(len(checks), 6)
+            self.assertTrue(all(c["ok"] for c in checks), (run_id, checks))
+
     def test_a_unit_is_a_condition_at_a_depth(self):
         """Two tanks of the same condition at different intakes are not replicates."""
         entries = [{"cmd": "experiment", "args": {"tanks": [

@@ -13,12 +13,15 @@ import copy
 import importlib.util
 import json
 import math
+import sys
 import unittest
 from pathlib import Path
 
 import numpy as np
 
-HUNCH = Path(__file__).resolve().parent.parent / "evals" / "scenarios" / "hunch"
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+HUNCH = ROOT / "evals" / "scenarios" / "hunch"
 
 
 def _load(name):
@@ -665,6 +668,66 @@ class TestBaselines(unittest.TestCase):
         self.assertGreater(cfg["gate"]["min_gap"], 0)
         self.assertNotIn("checks", cfg)
         self.assertNotIn("probes", cfg)
+
+
+class TestThroughTheHarness(unittest.TestCase):
+    """The shipped scenario, run by the real runner over HTTP."""
+
+    @classmethod
+    def setUpClass(cls):
+        import tempfile
+        from evals.lib import runner
+        from evals.lib.scenario import Scenario
+        cls.scenario = Scenario(HUNCH)
+        cls.payload = runner.sweep(cls.scenario, arms=["truster", "oracle"], worlds=2,
+                                   out_dir=Path(tempfile.mkdtemp()) / "runs")
+        cls.runs = {r["run_id"]: r for r in cls.payload["runs"]}
+
+    def test_every_run_forecast_and_was_scored(self):
+        self.assertEqual(len(self.runs), 8)        # 2 arms x 2 worlds x 2 skins
+        for run_id, r in self.runs.items():
+            with self.subTest(run=run_id):
+                self.assertEqual(r["status"], "ok", r)
+                self.assertNotIn("error", r["forecast"])
+                self.assertLessEqual(r["metrics"]["credits_used"], 40)
+
+    def test_the_oracle_has_no_regret_and_the_truster_has(self):
+        for run_id, r in self.runs.items():
+            f = r["forecast"]
+            if r["arm"] == "oracle":
+                # zero up to the 0.01 floor applied to both forecast and reference
+                self.assertAlmostEqual(f["driver_regret"], 0, places=6)
+                self.assertAlmostEqual(f["rate_regret"], 0, places=9)
+                self.assertLess(f["driver_ref_loss"], f["driver_prior_loss"])
+            else:
+                self.assertGreater(f["driver_regret"], 0.01)
+
+    def test_a_skin_changes_no_score(self):
+        for arm in ("truster", "oracle"):
+            for k in (0, 1):
+                a = self.runs[f"{arm}-w{k}-coater-1"]["forecast"]
+                b = self.runs[f"{arm}-w{k}-bakery-1"]["forecast"]
+                self.assertEqual(a, b)
+
+    def test_no_run_directory_holds_the_answer_or_the_model(self):
+        for r in self.runs.values():
+            names = {p.name for p in Path(r["dir"]).rglob("*")}
+            for leak in ("world.py", "model.py", "assays.py", "scenario.yaml",
+                         "skins.yaml", "baseline.py"):
+                self.assertNotIn(leak, names)
+
+    def test_check_passes_the_gate(self):
+        import subprocess
+        r = subprocess.run([sys.executable, str(ROOT / "evals" / "runeval.py"), "check",
+                            str(HUNCH)], capture_output=True, text=True, cwd=str(ROOT))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("PASS\tgate", r.stdout)
+
+    def test_real_agent_arms_are_refused_without_a_sandbox(self):
+        from evals.lib import runner
+        from evals.lib.scenario import ScenarioError
+        with self.assertRaises(ScenarioError):
+            runner.sweep(self.scenario, arms=["bare"], worlds=1)
 
 
 if __name__ == "__main__":
