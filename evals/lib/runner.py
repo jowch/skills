@@ -81,10 +81,6 @@ def run_one(scenario, arm, run_id, out_dir, skills_root=None, world=None, env=No
     status, returncode = "ok", None
     try:
         prepare(scenario, run_dir, port, skills_root, arm.get("skills") or ())
-        # `sandbox` is a command prefix, so an author who needs real isolation
-        # can wrap the agent (bwrap, a container, a separate user). Without one,
-        # isolation is a convention: the agent's own cwd is its own, but nothing
-        # stops a shell from walking out of it.
         cmd = [str(c).format(dir=str(run_dir), readme=str(run_dir / "README.md"),
                              run_id=run_id, scenario=str(scenario.root))
                for c in list(arm.get("sandbox") or []) + list(arm["command"])]
@@ -103,9 +99,6 @@ def run_one(scenario, arm, run_id, out_dir, skills_root=None, world=None, env=No
         stop()
     elapsed = round(time.time() - started, 1)
 
-    # Written for reading afterwards. The score comes from memory, because an
-    # agent that can run a shell can reach this file; marking it read-only would
-    # not stop it (the runs often run as root) and would only look like a defence.
     lab.flush(log_path)
     m = metrics_mod.measure(scenario, log_path, entries=lab.records)
     if m["calls"] == 0 and status == "ok":
@@ -134,7 +127,7 @@ def sweep(scenario, arms=None, runs_per_arm=None, out_dir=None, skills_root=None
     out_dir.mkdir(parents=True, exist_ok=True)
     names = arms or [a["name"] for a in scenario.arms]
     n = runs_per_arm or int(scenario.config.get("runs_per_arm") or 1)
-    world = scenario.build_world()  # one world, every arm, so arms are comparable
+    world = scenario.build_world()
 
     results = []
     for name in names:

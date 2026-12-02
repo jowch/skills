@@ -69,7 +69,9 @@ probes:                     # named patterns, counted from the log
 checks:                     # pass/fail on one metric each
   - id: replicated-a-condition
     metric: max_replicates  # or probe.<name>, by_cmd.<cmd>, credits_used,
-    at_least: 2             # budget_fraction, conditions_tried, calls, refused
+    at_least: 2             # budget_fraction, conditions_tried, calls, refused,
+                            # max_confirmatory_repeats (how many separate calls one
+                            # unit appeared in: a re-test, not a side-by-side tank)
     why: in rounds 2 and 3, 1 of 8 runs ever repeated a request
 
 arms:

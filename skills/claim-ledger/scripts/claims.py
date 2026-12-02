@@ -119,6 +119,10 @@ def read(path):
     return rows
 
 
+def looks_like_path(token):
+    return "/" in token or os.sep in token or bool(re.search(r"\.[A-Za-z0-9]{1,6}$", token))
+
+
 def evidence_ok(token, base):
     """A path that exists, an explicit run id, a bare run id, or a URL."""
     token = token.strip()
@@ -130,10 +134,7 @@ def evidence_ok(token, base):
         return bool(token[4:].strip())
     if (base / token).exists() or Path(token).exists():
         return True
-    # Anything shaped like a file must exist. A bare token is a run id; a token
-    # holding a separator or an extension is a path, and a typo in one is the
-    # most common unresolvable evidence there is.
-    if "/" in token or os.sep in token or re.search(r"\.[A-Za-z0-9]{1,6}$", token):
+    if looks_like_path(token):
         return False
     return bool(re.fullmatch(r"[A-Za-z][A-Za-z0-9._-]*\d[A-Za-z0-9._-]*", token))
 
@@ -153,13 +154,13 @@ def git_history_problem(path):
     except OSError:
         return None
     if tracked.returncode != 0:
-        return None  # untracked, or not a git repo: nothing to compare against
+        return None
     rel = subprocess.run(["git", "-C", d, "ls-files", "--full-name", path.name],
                          capture_output=True, text=True).stdout.strip()
     show = subprocess.run(["git", "-C", d, "show", f"HEAD:{rel}"],
                           capture_output=True, text=True)
     if show.returncode != 0:
-        return None  # added but not yet committed
+        return None
     was = show.stdout.splitlines()
     now = path.read_text().splitlines()
     if now[:len(was)] == was:
@@ -199,7 +200,6 @@ def check(path):
                     f"{where}\t{col} starts with a spreadsheet formula character: "
                     f"{r[col][:20]!r}. Use claims.py log, which escapes it")
 
-        # history is kept as written; only live rows are held to the rules
         if r["id"] in superseded or r["status"] == "retired":
             continue
 
@@ -251,7 +251,6 @@ def check(path):
                 f"{where}\t{reps} replicate(s) cannot support a {r['kind']} claim with "
                 "status 'supported'; use 'unreplicated' or repeat the condition")
 
-        # the data that suggested a hypothesis cannot confirm it
         old = by_id.get(r["supersedes"])
         if old is not None and r["status"] == "supported" and (
                 old["predicted"].strip().lower().startswith("post-hoc")
