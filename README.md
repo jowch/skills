@@ -1,12 +1,11 @@
 # skills
 
-Claude Code skills for scientific research. Each skill ships the code that does
-the work, not just instructions.
+Claude Code skills for scientific research.
 
 | Skill | What it does |
 |---|---|
 | [`verification-strategy`](skills/verification-strategy/SKILL.md) | Design a project's verification checks with the user and commit them as runnable code. |
-| [`maintain-verification-strategy`](skills/maintain-verification-strategy/SKILL.md) | Keep those checks honest as the analysis changes. |
+| [`maintain-verification-strategy`](skills/maintain-verification-strategy/SKILL.md) | Keep those checks passing for the right reason as the analysis changes. |
 | [`claim-ledger`](skills/claim-ledger/SKILL.md) | Tie every claim to its prediction, evidence, replicates and falsifier in an append-only ledger. |
 | [`correct`](skills/correct/SKILL.md) | Turn a repeated correction into a check instead of more documentation. |
 
@@ -29,7 +28,7 @@ librsvg, and skip without them.
 
 ## License
 
-MIT, see [`LICENSE`](LICENSE). Several skills derive from Lauren Tan's
+MIT, see [`LICENSE`](LICENSE). Most skills derive from Lauren Tan's
 [pstack](https://github.com/cursor/plugins/tree/main/pstack), used under its MIT
 License; [`NOTICE`](NOTICE) lists which. Design rationale and evidence are in
 [`docs/EVIDENCE.md`](docs/EVIDENCE.md).
