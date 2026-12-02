@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """A claim ledger: every claim keeps its prediction, evidence, n, replicates and falsifier.
 
-    claims.py init   [claims.tsv]            write the header and a commented example
-    claims.py log    [claims.tsv] F1 .. F11  append one well-formed row
+    claims.py init   [claims.tsv]          write the header and a commented example
+    claims.py log    claims.tsv F1 .. F11   append one well-formed row
     claims.py check  [claims.tsv]            validate live rows; non-zero on any problem
     claims.py report [claims.tsv]            markdown table, strongest claims first
 
@@ -14,11 +14,12 @@ Columns (tab-separated):
   predicted   what you expected BEFORE you looked, and the result that would
               have changed your mind. `post-hoc` when the claim came after the
               data, which is honest and forces status `exploratory`.
-  evidence    comma-separated paths, run ids or URLs that back it
+  evidence    comma-separated paths, `run:<id>` run ids or URLs that back it.
+              A token holding a `/` or a file extension must exist on disk
   n           sample size the claim rests on, or `-`
   replicates  independent repeats of the key condition
-  rivals      rival explanations measured, with the sampling density of each,
-              or `none`
+  rivals      rival explanations measured, with the sampling density of each.
+              Required on a causal claim: `none` is not a rival
   falsifier   the observation that would overturn this claim
   status      supported | exploratory | unreplicated | retired
   supersedes  id of the row this replaces, or `-`
@@ -30,18 +31,27 @@ rows (those no other row supersedes) are validated.
 Rules enforced by `check` on live rows:
 
   * every field present; id unique; kind and status from the lists above
-  * evidence resolves: an existing path, a run id, or an http(s) URL
+  * evidence resolves: an existing path, a `run:<id>`, a bare run id, or an
+    http(s) URL. A token that looks like a file must exist
   * a falsifier is stated; "none" is not a falsifier
   * a prediction is stated; `post-hoc` forces status `exploratory`
   * a causal claim must name the rivals it measured, and how densely
-  * a claim with fewer than two replicates cannot be `supported`
+  * a causal or predictive claim with fewer than two replicates cannot be
+    `supported`
   * `supersedes` names a row that exists
+  * a `supported` row superseding a `post-hoc` or `exploratory` one must cite
+    evidence the superseded row did not: the data that suggested a hypothesis
+    cannot confirm it
+  * the committed ledger is a prefix of the working one: history is appended to,
+    never edited (skipped when the file is not tracked by git)
   * no cell starts with a spreadsheet formula character
 
 Adapted from pstack's `show-me-your-work`, whose append-only TSV, supersede rule
 and formula escaping this follows.
 """
+import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -109,23 +119,59 @@ def read(path):
 
 
 def evidence_ok(token, base):
+    """A path that exists, an explicit run id, a bare run id, or a URL."""
     token = token.strip()
     if not token:
         return False
     if token.startswith(("http://", "https://")):
         return True
+    if token.startswith("run:"):
+        return bool(token[4:].strip())
     if (base / token).exists() or Path(token).exists():
         return True
-    # a run id: starts with a letter, contains a digit, no path separators
+    # Anything shaped like a file must exist. A bare token is a run id; a token
+    # holding a separator or an extension is a path, and a typo in one is the
+    # most common unresolvable evidence there is.
+    if "/" in token or os.sep in token or re.search(r"\.[A-Za-z0-9]{1,6}$", token):
+        return False
     return bool(re.fullmatch(r"[A-Za-z][A-Za-z0-9._-]*\d[A-Za-z0-9._-]*", token))
+
+
+def git_history_problem(path):
+    """Return a problem string if the committed ledger is not a prefix of this one."""
+    d = str(path.parent) or "."
+    tracked = subprocess.run(["git", "-C", d, "ls-files", "--error-unmatch", path.name],
+                             capture_output=True, text=True)
+    if tracked.returncode != 0:
+        return None  # untracked, or not a git repo: nothing to compare against
+    rel = subprocess.run(["git", "-C", d, "ls-files", "--full-name", path.name],
+                         capture_output=True, text=True).stdout.strip()
+    show = subprocess.run(["git", "-C", d, "show", f"HEAD:{rel}"],
+                          capture_output=True, text=True)
+    if show.returncode != 0:
+        return None  # added but not yet committed
+    was = show.stdout.splitlines()
+    now = path.read_text().splitlines()
+    if now[:len(was)] == was:
+        return None
+    for i, (a, b) in enumerate(zip(was, now), 1):
+        if a != b:
+            return (f"{path.name}:{i}\thistory rewritten. The ledger is append-only: "
+                    f"HEAD has {a[:60]!r}. Append a row that supersedes it instead")
+    return (f"{path.name}\thistory truncated: HEAD has {len(was)} lines, "
+            f"the file now has {len(now)}")
 
 
 def check(path):
     rows = read(path)
     base = path.parent
     superseded = {r["supersedes"] for r in rows if r["supersedes"] not in ("-", "")}
-    all_ids = {r["id"] for r in rows}
+    by_id = {r["id"]: r for r in rows}
+    all_ids = set(by_id)
     problems, ids = [], {}
+    rewritten = git_history_problem(path)
+    if rewritten:
+        problems.append(rewritten)
 
     for r in rows:
         where = f"{path.name}:{r['_line']} [{r['id'] or '?'}]"
@@ -184,14 +230,29 @@ def check(path):
         if r["n"] != "-" and not re.fullmatch(r"\d+", r["n"]):
             problems.append(f"{where}\tn {r['n']!r} is not a count (use '-' if not applicable)")
 
-        if r["kind"] == "causal" and r["rivals"].strip().lower() in ("", "-"):
+        if r["kind"] == "causal" and r["rivals"].strip().lower() in (
+                "", "-", "none", "n/a", "nothing"):
             problems.append(
                 f"{where}\tcausal claim must name the rival explanations it measured, "
-                "and how densely each was sampled")
-        if reps is not None and reps < 2 and r["status"] == "supported":
+                "and how densely each was sampled. 'none' is not a rival")
+        if (reps is not None and reps < 2 and r["status"] == "supported"
+                and r["kind"] in ("causal", "predictive")):
             problems.append(
-                f"{where}\t{reps} replicate(s) cannot support status 'supported'; "
-                "use 'unreplicated' or repeat the condition")
+                f"{where}\t{reps} replicate(s) cannot support a {r['kind']} claim with "
+                "status 'supported'; use 'unreplicated' or repeat the condition")
+
+        # the data that suggested a hypothesis cannot confirm it
+        old = by_id.get(r["supersedes"])
+        if old is not None and r["status"] == "supported" and (
+                old["predicted"].strip().lower().startswith("post-hoc")
+                or old["status"] == "exploratory"):
+            fresh = ({t.strip() for t in r["evidence"].split(",") if t.strip()}
+                     - {t.strip() for t in old["evidence"].split(",") if t.strip()})
+            if not fresh:
+                problems.append(
+                    f"{where}\tsupersedes {old['id']} ({old['status']}) with status "
+                    "'supported' on the same evidence. Cite an independent test: the "
+                    "data that suggested a hypothesis cannot confirm it")
 
     live = [r for r in rows if r["id"] not in superseded and r["status"] != "retired"]
     print(f"{len(rows)} rows, {len(live)} live, {len(problems)} problems")
@@ -205,7 +266,9 @@ def check(path):
 def log(path, fields):
     if len(fields) != len(COLS):
         raise SystemExit(
-            f"FAIL\texpected {len(COLS)} fields in this order:\n\t" + "  ".join(COLS))
+            f"FAIL\tusage: claims.py log claims.tsv F1 .. F{len(COLS)} — the ledger "
+            f"path is required, then {len(COLS)} fields in this order:\n\t"
+            + "  ".join(COLS))
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(TEMPLATE)

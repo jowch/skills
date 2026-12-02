@@ -33,19 +33,22 @@ confounding, refusing to treat pseudo-replicates as independent, or finding a
 latent subgroup. They did all of that unprompted. A skill that re-explained
 those would be prose nobody needs.
 
-What they got wrong, every time:
+What they got wrong, with the counts:
 
-- **No replication.** Across four studies, not one agent spent any budget on
+- **No replication: 16 of 16 runs.** Not one agent in any study spent budget on
   repeating a condition. Every one spent it all on new conditions.
-- **Overclaiming from one noisy result.** One agent called a single curve "the
+- **Overclaiming from one noisy result: 1 run.** It called a single curve "the
   one result that could not happen" if its hypothesis were true. The effect was
   real and three parallel runs measured it.
-- **Trusting the best-measured variable.** In a world where temperature had no
-  causal effect at all, two of four agents named it a cause, because it was
-  logged daily while the true driver was sampled monthly.
-- **Not looking at their own figures** unless told to.
+- **Trusting the best-measured variable: 2 of 4 runs in round 4.** In a world
+  where temperature had no causal effect at all, two agents named it a cause,
+  because it was logged daily while the true driver was sampled monthly.
 
-These skills exist to make those four failures hard. An explicit reframing checkpoint was also tested across all four studies
+Figure inspection is here for a different reason: not a measured failure in the
+simulations, which had no figures, but a standing requirement — verification
+means looking at the output, including figure panels and tables.
+
+These skills exist to make those failures hard. An explicit reframing checkpoint was also tested across all four studies
 and dropped: it produced both the best and the worst run, with no consistent
 benefit.
 

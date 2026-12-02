@@ -106,6 +106,82 @@ class TestClaims(unittest.TestCase):
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("rival", r.stdout)
 
+    def test_none_is_not_a_rival(self):
+        for word in ("none", "None", "n/a", "nothing"):
+            with self.subTest(rivals=word):
+                r = run([CLAIMS, "check", self.ledger([row(rivals=word)])])
+                self.assertNotEqual(r.returncode, 0, r.stdout)
+                self.assertIn("rival", r.stdout)
+
+    def test_descriptive_claim_needs_no_replicate(self):
+        r = run([CLAIMS, "check", self.ledger([
+            row(kind="descriptive", claim="The cohort holds 18 donors",
+                replicates="1", rivals="none")])])
+        self.assertEqual(r.returncode, 0, r.stdout)
+
+    def test_predictive_claim_on_one_replicate_cannot_be_supported(self):
+        r = run([CLAIMS, "check", self.ledger([
+            row(kind="predictive", replicates="1", rivals="none")])])
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("replicate", r.stdout)
+
+    def test_evidence_that_looks_like_a_file_must_exist(self):
+        r = run([CLAIMS, "check", self.ledger([row(evidence="results_v2.tsv")])])
+        self.assertNotEqual(r.returncode, 0, r.stdout)
+        self.assertIn("does not resolve", r.stdout)
+
+    def test_existing_file_and_explicit_run_id_both_resolve(self):
+        p = self.ledger([row(evidence="run:exp3,claims.tsv")])
+        r = run([CLAIMS, "check", p])
+        self.assertEqual(r.returncode, 0, r.stdout)
+
+    def test_promoting_a_post_hoc_claim_needs_new_evidence(self):
+        old = row(id="c1", predicted="post-hoc", status="exploratory")
+        new = row(id="c2", status="supported", supersedes="c1")  # same evidence
+        r = run([CLAIMS, "check", self.ledger([old, new])])
+        self.assertNotEqual(r.returncode, 0, r.stdout)
+        self.assertIn("same evidence", r.stdout)
+
+    def test_promoting_a_post_hoc_claim_passes_with_an_independent_test(self):
+        old = row(id="c1", predicted="post-hoc", status="exploratory")
+        new = row(id="c2", evidence="run3,run:holdout7", status="supported",
+                  supersedes="c1")
+        r = run([CLAIMS, "check", self.ledger([old, new])])
+        self.assertEqual(r.returncode, 0, r.stdout)
+
+    def git_ledger(self):
+        d = Path(tempfile.mkdtemp())
+        subprocess.run(["git", "init", "-q", str(d)], check=True)
+        for k, v in (("user.email", "t@example.com"), ("user.name", "t")):
+            subprocess.run(["git", "-C", str(d), "config", k, v], check=True)
+        p = d / "claims.tsv"
+        p.write_text(HEADER + "\n" + "\t".join(row()) + "\n")
+        subprocess.run(["git", "-C", str(d), "add", "claims.tsv"], check=True)
+        subprocess.run(["git", "-C", str(d), "commit", "-qm", "ledger"], check=True)
+        return p
+
+    def test_appending_to_a_committed_ledger_passes(self):
+        p = self.git_ledger()
+        with open(p, "a") as fh:
+            fh.write("\t".join(row(id="c2", supersedes="c1")) + "\n")
+        r = run([CLAIMS, "check", p])
+        self.assertEqual(r.returncode, 0, r.stdout)
+
+    def test_editing_a_committed_row_in_place_fails(self):
+        p = self.git_ledger()
+        p.write_text(p.read_text().replace("expected supplemented tanks to stop crashing",
+                                           "post-hoc"))
+        r = run([CLAIMS, "check", p])
+        self.assertNotEqual(r.returncode, 0, r.stdout)
+        self.assertIn("history rewritten", r.stdout)
+
+    def test_deleting_a_committed_row_fails(self):
+        p = self.git_ledger()
+        p.write_text(HEADER + "\n")
+        r = run([CLAIMS, "check", p])
+        self.assertNotEqual(r.returncode, 0, r.stdout)
+        self.assertIn("history", r.stdout)
+
     def test_claim_without_falsifier_fails(self):
         r = run([CLAIMS, "check", self.ledger([row(falsifier="none")])])
         self.assertNotEqual(r.returncode, 0)
@@ -165,6 +241,11 @@ class TestClaims(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("'=0 after washout", p.read_text())
         self.assertEqual(run([CLAIMS, "check", p]).returncode, 0)
+
+    def test_log_requires_an_explicit_path(self):
+        r = run([CLAIMS, "log", *row()])
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("usage", r.stdout + r.stderr)
 
     def test_log_refuses_the_wrong_field_count(self):
         p = Path(tempfile.mkdtemp()) / "claims.tsv"
@@ -347,6 +428,32 @@ class TestVerifyAudit(unittest.TestCase):
         r = run([AUDIT, d / "verify"], cwd=d)
         self.assertEqual(r.returncode, 0, r.stdout)
 
+    def test_checks_run_from_the_project_root_whatever_the_cwd(self):
+        """A check may use paths relative to the project root, as the SKILL's does."""
+        d = self.project()
+        chk = d / "verify" / "checks" / "rowcount.py"
+        chk.write_text(
+            "#!/usr/bin/env python3\n"
+            "import sys, csv\n"
+            "rows = list(csv.DictReader(open(sys.argv[1])))\n"
+            "total = sum(int(r['n']) for r in rows)\n"
+            "src = len(open('data/raw.csv').read().strip().splitlines()) - 1\n"
+            "sys.exit(0) if total == src else (print(f'{total} != {src}'), sys.exit(1))\n")
+        chk.chmod(0o755)
+        for cwd in (str(d), os.sep):
+            with self.subTest(cwd=cwd):
+                r = run([AUDIT, d / "verify"], cwd=cwd)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_every_known_bad_fixture_is_run_not_just_the_first(self):
+        d = self.project()
+        # a second fixture this check wrongly accepts
+        (d / "verify" / "checks" / "fixtures" / "rowcount.bad.2.csv").write_text("n\n3\n")
+        r = run([AUDIT, d / "verify"], cwd=d)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("cannot fail", r.stdout)
+        self.assertIn("rowcount.bad.2.csv", r.stdout)
+
     def test_missing_suite_fails(self):
         r = run([AUDIT, Path(tempfile.mkdtemp()) / "verify"])
         self.assertNotEqual(r.returncode, 0)
@@ -385,6 +492,22 @@ class TestFigureSheet(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertTrue((d / "sheet_2.png").exists())
         self.assertEqual(len(re.findall(r"^sheet\t", r.stdout, re.M)), 3)
+
+    def test_rasters_are_scaled_to_the_print_width(self):
+        from PIL import Image
+        d, paths = self.pngs(1)
+        out = d / "sheet.png"
+        r = run([SHEET, out, *paths, "--width-mm", "89", "--per-sheet", "1"])
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        px = round(89 / 25.4 * 300)
+        self.assertIn(f"{px}x", r.stdout, "raster not scaled to 300dpi at 89mm")
+        self.assertGreaterEqual(Image.open(out).width, px)
+
+    def test_per_sheet_must_be_at_least_one(self):
+        d, paths = self.pngs(1)
+        r = run([SHEET, d / "sheet.png", *paths, "--per-sheet", "0"])
+        self.assertNotEqual(r.returncode, 0)
+        self.assertNotIn("ZeroDivisionError", r.stderr)
 
     def test_unrenderable_figure_is_a_failure(self):
         d, paths = self.pngs(1)

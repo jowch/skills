@@ -82,11 +82,14 @@ placeholders left:
   doctor first whenever anything looks off. A stale output that still passes its
   checks is the quietest way a verification suite lies.
 - **Regenerate.** The exact command that rebuilds each output, and how to tell
-  it finished rather than merely exited. Include where it writes.
-- **Check.** One executable per check, taking a path and exiting:
+  it finished rather than merely exited. Include where it writes. Have `run.sh`
+  rewrite `inputs.tsv` only after a successful regenerate, so the cheapest way
+  to clear a changed input is to rebuild rather than to re-hash.
+- **Check.** One executable per check, taking an output path and exiting:
   `0` verified, `1` failed, `2` inconclusive (the check could not run: the
   reference data is missing, the fit did not converge, the sample is too small).
-  Inconclusive is not a pass. Do not collapse it into either.
+  Inconclusive is not a pass. Do not collapse it into either. The audit runs
+  each check from the project root, so a check may use paths relative to it.
 
   ```python
   #!/usr/bin/env python3

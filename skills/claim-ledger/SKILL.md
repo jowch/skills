@@ -37,13 +37,17 @@ Columns: `id`, `claim`, `kind`, `predicted`, `evidence`, `n`, `replicates`,
   is written `post-hoc`, which is honest and forces `exploratory`. Without this
   column a surprise is indistinguishable from a confirmation after the fact, and
   every result looks expected in hindsight.
-- **evidence** — paths, run ids or URLs. Must resolve.
+- **evidence** — paths, `run:<id>` run ids or URLs. Must resolve: a token
+  holding a `/` or a file extension has to exist on disk, so a filename typo is
+  caught rather than read as a run id.
 - **n** and **replicates** — the sample size, and how many independent repeats
   of the key condition. `replicates` is the number most often zero and least
   often mentioned.
 - **rivals** — for a causal claim, the rival explanations that were measured and
   **how densely each was sampled**. A rival sampled less often than the favoured
-  variable has not been ruled out, it has been under-measured.
+  variable has not been ruled out, it has been under-measured. Required on a
+  causal claim, and `none` is not a rival: a causal claim with nothing to
+  compare against is a descriptive one.
 - **falsifier** — the observation that would overturn the claim. "None" is not a
   falsifier; a claim nothing could overturn is not a result.
 - **status** — `supported`, `exploratory`, `unreplicated` or `retired`.
@@ -55,16 +59,23 @@ claims.py check claims.tsv             # exits non-zero on any problem
 claims.py report claims.tsv            # markdown table, live rows, strongest first
 ```
 
-`check` validates live rows: it refuses a causal claim with fewer than two
-replicates and the status `supported`, refuses a causal claim that names no
-measured rivals, refuses any claim without a falsifier or without a prediction,
-and refuses a `post-hoc` claim marked `supported`.
+`check` validates live rows: it refuses a causal or predictive claim with fewer
+than two replicates and the status `supported`, refuses a causal claim that
+names no measured rivals, refuses any claim without a falsifier or without a
+prediction, and refuses a `post-hoc` claim marked `supported`. A descriptive
+claim ("the cohort has 18 donors") needs no replicate.
 
 ## Append-only
 
 **Never edit or delete a row.** A claim that turns out wrong gets a *new* row
 whose `supersedes` names the old id. The old row stays exactly as written, and
 `check` holds only live rows — those nothing supersedes — to the rules.
+
+Two checks hold this up rather than good intentions. Where the ledger is tracked
+by git, `check` requires the committed version to be a line-prefix of the working
+file, so a row edited in place fails. And a `supported` row that supersedes a
+`post-hoc` or `exploratory` one must cite at least one piece of evidence the old
+row did not, so a claim cannot be promoted by the data that suggested it.
 
 This is the part that does the work. A ledger you can edit records your current
 beliefs, which the report already does. A ledger you can only append to records

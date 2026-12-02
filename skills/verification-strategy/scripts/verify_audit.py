@@ -31,17 +31,35 @@ a published value, an invariant, an orthogonal measurement, a simulation with
 known ground truth, or `eye` for a figure that only inspection can check.
 `check` is a path to an executable, or `-` when the reference is `eye`.
 
-A check is called as `<check> <output>` and exits `0` verified, `1` failed, `2`
+A check is called as `<check> <absolute output path>` **with the project root as
+its working directory**, so a check may use paths relative to the root, and exits
+`0` verified, `1` failed, `2`
 inconclusive — it could not run, because reference data is missing, a fit did not
 converge, or the sample is too small. **Inconclusive is not a pass.** This script
 reports it separately and exits `2` when inconclusive findings are the only ones,
-`1` when anything actually failed.
+`1` when anything actually failed. A check that does not finish within
+`TIMEOUT` seconds is inconclusive too.
 """
 import hashlib
 import os
 import subprocess
 import sys
 from pathlib import Path
+
+
+TIMEOUT = 600
+
+
+def runcheck(cp, target, base):
+    """Run a check from the project root. Returns (returncode, last line of output)."""
+    try:
+        r = subprocess.run([str(cp.resolve()), str(Path(target).resolve())],
+                           capture_output=True, text=True, cwd=str(base.resolve()),
+                           timeout=TIMEOUT)
+    except subprocess.TimeoutExpired:
+        return 2, f"no verdict within {TIMEOUT}s"
+    tail = (r.stdout + r.stderr).strip().splitlines()
+    return r.returncode, tail[-1] if tail else f"exit {r.returncode}"
 
 
 def sha256(path):
@@ -148,21 +166,19 @@ def main(argv):
             problems.append(
                 f"no known-bad fixture\t{check}\texpected "
                 f"{cp.parent / 'fixtures' / (cp.stem + '.bad.*')}")
-        else:
-            bad = fixtures[0]
-            r = subprocess.run([str(cp), str(bad)], capture_output=True, text=True)
-            if r.returncode == 0:
+        for bad in fixtures:
+            # every known-bad fixture must be rejected, not just the first
+            code, why = runcheck(cp, bad, base)
+            if code == 0:
                 problems.append(f"check cannot fail\t{check}\tpassed its known-bad {bad.name}")
-            elif r.returncode == 2:
+            elif code == 2:
                 inconclusive.append(
                     f"fixture inconclusive\t{check}\tcould not run on its known-bad "
-                    f"{bad.name}, so it is unproven")
-        r = subprocess.run([str(cp), str(p)], capture_output=True, text=True)
-        tail = (r.stdout + r.stderr).strip().splitlines()
-        why = tail[-1] if tail else f"exit {r.returncode}"
-        if r.returncode == 2:
+                    f"{bad.name} ({why}), so it is unproven")
+        code, why = runcheck(cp, p, base)
+        if code == 2:
             inconclusive.append(f"inconclusive\t{out}\t{check}: {why}")
-        elif r.returncode != 0:
+        elif code != 0:
             problems.append(f"check failed\t{out}\t{check}: {why}")
 
     extra = set(seen) - {r["output"] for r in outputs}

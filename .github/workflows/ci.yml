@@ -33,3 +33,20 @@ jobs:
 
       - name: Run tests
         run: python -m unittest discover -s tests -v
+
+  # One check name for PR automation to gate on. It passes only when every
+  # required job above succeeded, and it reports a result even when one of them
+  # is cancelled or skipped, so a missing leg cannot look like a pass.
+  ci-ok:
+    name: ci-ok
+    if: always()
+    needs: [test]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every job to have succeeded
+        run: |
+          echo "test: ${{ needs.test.result }}"
+          if [ "${{ needs.test.result }}" != "success" ]; then
+            echo "::error::ci-ok fails: test = ${{ needs.test.result }}"
+            exit 1
+          fi

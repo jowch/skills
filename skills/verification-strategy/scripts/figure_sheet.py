@@ -35,13 +35,26 @@ def sha256(path):
 
 
 def render(path, width_mm, tmpdir):
-    """Return (PIL image, dpi, note). dpi is chosen so the figure lands at width_mm."""
+    """Return (PIL image, dpi, note).
+
+    Every figure comes back at the same print width, so one sheet is comparable
+    throughout. `dpi` is the resolution the figure actually carries at that
+    width: 300 for re-rendered vector output, and the source's own resolution
+    for a raster, which is the number that says whether it can be printed.
+    """
     path = Path(path)
     suffix = path.suffix.lower()
     if suffix in (".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp"):
         img = Image.open(path).convert("RGB")
         dpi = img.width / (width_mm / 25.4)
-        return img, dpi, "raster, not re-rendered"
+        # Scale to the same print width as the vector figures, so one sheet is
+        # comparable throughout. A raster below 300 dpi is upscaled, and looks
+        # exactly as soft as it will look on the page.
+        px = max(200, int(round(width_mm / 25.4 * 300)))
+        if img.width != px:
+            img = img.resize((px, max(1, round(img.height * px / img.width))),
+                             Image.LANCZOS)
+        return img, dpi, f"raster, {dpi:.0f}dpi at {width_mm:.0f}mm"
     if suffix == ".pdf":
         if not shutil.which("pdftoppm"):
             raise RuntimeError("pdftoppm not installed; install poppler-utils")
@@ -99,6 +112,10 @@ def main(argv=None):
                     help="final printed width of each figure in mm (default 183)")
     ap.add_argument("--per-sheet", type=int, default=4, help="figures per sheet (default 4)")
     a = ap.parse_args(argv)
+    if a.per_sheet < 1:
+        ap.error("--per-sheet must be at least 1")
+    if a.width_mm <= 0:
+        ap.error("--width-mm must be positive")
 
     out = Path(a.out)
     rendered, failures = [], []

@@ -50,10 +50,11 @@ map) or a real regression (report it; do not paper over it in the map).
    the finding, and it decides the rest of the pass: everything downstream of it
    is unverified until those outputs are rebuilt.
 
-3. **Source wave.** One read-only reader per output row, launched concurrently.
-   Each answers "how is this output actually produced now, and does its row still
-   describe that?" from the code, flags likely drift with file and line
-   citations, and returns one concrete re-verification recipe. Readers never
+3. **Source wave.** One read-only reader per *producing script*, not per output
+   row, launched concurrently — a script that makes eight panels is read once.
+   Each answers "how are these outputs actually produced now, and do their rows
+   still describe that?" from the code, flags likely drift with file and line
+   citations, and returns one concrete re-verification recipe per output. Readers never
    regenerate anything and never edit files. Return shape: what the output is /
    where it is produced / likely drift or none / one recipe.
 
