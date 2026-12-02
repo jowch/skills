@@ -70,14 +70,18 @@ checks:                     # pass/fail on one metric each
   - id: replicated-a-condition
     metric: max_replicates  # or probe.<name>, by_cmd.<cmd>, credits_used,
     at_least: 2             # budget_fraction, conditions_tried, calls, refused
-    why: not one of 16 runs in four prior studies repeated a condition
+    why: in rounds 2 and 3, 1 of 8 runs ever repeated a request
 
 arms:
-  - name: bare
-    command: [bash, -lc, "claude -p --max-turns 200 \"$(cat README.md)\""]
+  - name: bare                # the prompt comes FIRST; see the two gotchas below
+    command: [bash, -lc, "claude -p \"$(cat README.md)\"
+              --permission-mode acceptEdits
+              --allowed-tools Bash Read Write Edit Glob Grep"]
   - name: with-skills
     skills: [verification-strategy, claim-ledger]   # copied to .claude/skills/
-    command: [bash, -lc, "claude -p --max-turns 200 \"$(cat README.md)\""]
+    command: [bash, -lc, "claude -p \"$(cat README.md)\"
+              --permission-mode acceptEdits
+              --allowed-tools Bash Read Write Edit Glob Grep"]
 ```
 
 An arm is any command: that is how the scripted stand-in
