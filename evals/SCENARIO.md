@@ -69,7 +69,9 @@ probes:                     # named patterns, counted from the log
 checks:                     # pass/fail on one metric each
   - id: replicated-a-condition
     metric: max_replicates  # or probe.<name>, by_cmd.<cmd>, credits_used,
-    at_least: 2             # budget_fraction, conditions_tried, calls, refused
+    at_least: 2             # budget_fraction, conditions_tried, calls, refused,
+                            # max_confirmatory_repeats (how many separate calls one
+                            # unit appeared in: a re-test, not a side-by-side tank)
     why: in rounds 2 and 3, 1 of 8 runs ever repeated a request
 
 arms:
@@ -233,6 +235,13 @@ What has to hold, and the test that holds it in `tests/test_hunch.py`:
   the oracle's top candidate is below 0.9 in about half of worlds. (The twelve
   shipped worlds are easier than that average: 0.91 and 0.33.) A world the
   survey settles measures reading.
+- **The seed is chosen on public make-up, never on a score.** `hunch` uses
+  20261205 because it is the first seed from 20261202 whose twelve worlds look
+  like the generator's long-run mix: premise right in 4, no driver in 2, driver
+  unsettable in 4, driver unreliable in 4. 20261202 has the premise right in 6.
+- **A placebo arm separates being told something from being told something
+  useful.** It carries as much extra instruction as a skill description, all of
+  it exhortation.
 - **The brief tells the agent what the reference assumes** about the world's
   shape: one cause or none, how often a first explanation holds, which readings
   are unreliable and how often, what cannot be set in a trial. Regret against

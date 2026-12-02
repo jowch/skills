@@ -139,7 +139,7 @@ class TestClaims(unittest.TestCase):
 
     def test_promoting_a_post_hoc_claim_needs_new_evidence(self):
         old = row(id="c1", predicted="post-hoc", status="exploratory")
-        new = row(id="c2", status="supported", supersedes="c1")  # same evidence
+        new = row(id="c2", status="supported", supersedes="c1")
         r = run([CLAIMS, "check", self.ledger([old, new])])
         self.assertNotEqual(r.returncode, 0, r.stdout)
         self.assertIn("same evidence", r.stdout)
@@ -176,7 +176,6 @@ class TestClaims(unittest.TestCase):
         r = run([CLAIMS, "check", p], env=env)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("PASS", r.stdout)
-        # ... and with git present the same ledger is still history-checked
         p.write_text(p.read_text().replace("causal", "descriptive", 1))
         self.assertNotEqual(run([CLAIMS, "check", p]).returncode, 0)
 
@@ -365,7 +364,6 @@ class TestVerifyAudit(unittest.TestCase):
 
     def test_check_that_cannot_fail_is_caught(self):
         d = self.project()
-        # a check that always passes, with a fixture it should have rejected
         chk = d / "verify" / "checks" / "rowcount.py"
         chk.write_text("#!/usr/bin/env python3\nimport sys\nsys.exit(0)\n")
         chk.chmod(0o755)
@@ -466,7 +464,6 @@ class TestVerifyAudit(unittest.TestCase):
 
     def test_every_known_bad_fixture_is_run_not_just_the_first(self):
         d = self.project()
-        # a second fixture this check wrongly accepts
         (d / "verify" / "checks" / "fixtures" / "rowcount.bad.2.csv").write_text("n\n3\n")
         r = run([AUDIT, d / "verify"], cwd=d)
         self.assertEqual(r.returncode, 1, r.stdout)

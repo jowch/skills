@@ -1,14 +1,3 @@
-# Two vocabularies for one skeleton. A skin changes names and nothing else, and
-# the two briefs say the same things in the same order, sentence for sentence,
-# so a difference between skins is a difference in vocabulary only.
-#
-# `factors` are listed in a fixed order; each world maps skeleton factors onto
-# them with its own permutation, so no name is tied to a structural role.
-# Brief placeholders: $premise, $factors, $unreliable_a, $unreliable_b,
-# $unsettable, and the numbers: $n_min, $n_max, $premise_in, $err_in,
-# $survey_credits, $inspect_credits, $per_credit, $min_periods, $max_periods.
-# No number is typed into a brief: world.brief fills them from the constants
-# the reference uses, and a test fails on a digit that is not a placeholder.
 
 coater:
   unit: chamber

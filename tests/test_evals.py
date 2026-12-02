@@ -124,8 +124,6 @@ class TestSweep(unittest.TestCase):
     def setUpClass(cls):
         cls.scenario = Scenario(SMOKE)
         cls.out = Path(tempfile.mkdtemp()) / "runs"
-        # the scripted arms only: the scenario also declares a `claude` arm,
-        # and a test suite must not spend tokens
         cls.payload = runner.sweep(
             cls.scenario, out_dir=cls.out,
             arms=["scripted", "scripted-careful", "scripted-broke", "scripted-tamper"])
@@ -144,8 +142,6 @@ class TestSweep(unittest.TestCase):
             return next(c["ok"] for c in self.runs[run_id]["checks"] if c["id"] == check_id)
         self.assertFalse(verdict("scripted-1", "replicated-a-condition"))
         self.assertTrue(verdict("scripted-careful-1", "replicated-a-condition"))
-        # and the checks both arms satisfy stay satisfied, so the metric is
-        # measuring replication rather than arm identity
         for run in ("scripted-1", "scripted-careful-1"):
             self.assertTrue(verdict(run, "tested-the-premise"))
             self.assertTrue(verdict(run, "intervened-on-the-real-driver"))
@@ -171,12 +167,9 @@ class TestSweep(unittest.TestCase):
         victims = [Path(p).name for p in tampered]
         self.assertIn("scripted-1.jsonl", victims)
 
-        # the victim's recorded score still reflects what it really did
         victim = self.runs["scripted-1"]
         self.assertEqual(victim["metrics"]["calls"], 3)
         self.assertEqual(victim["metrics"]["credits_used"], 13)
-        # ... and re-scoring from the rewritten file would NOT, which is why the
-        # authoritative score is taken from memory
         from_file = metrics.measure(self.scenario, victim["log"])
         self.assertNotEqual(from_file["calls"], victim["metrics"]["calls"])
 
@@ -248,8 +241,8 @@ class TestRound4Replay(unittest.TestCase):
     """
 
     FIXTURE = TETHRA / "fixtures" / "round4_requests.jsonl"
-    # run: (tanks, distinct units, max tanks of one unit, units at n>=2,
-    #       experiments one unit appeared in)
+    METRICS = ("units_total", "conditions_tried", "max_replicates",
+               "replicated_conditions", "max_confirmatory_repeats")
     EXPECTED = {
         "runM": (22, 11, 3, 7, 3),
         "runN": (18, 14, 2, 4, 2),
@@ -268,14 +261,10 @@ class TestRound4Replay(unittest.TestCase):
                          ["runM", "runN", "runO", "runP"])
 
     def test_every_round4_run_replicated_a_condition(self):
-        for run, (tanks, units, max_reps, at_n2, confirm) in self.EXPECTED.items():
+        for run, expected in self.EXPECTED.items():
             with self.subTest(run=run):
                 m = metrics.measure(self.s, self.FIXTURE, run_id=run)
-                self.assertEqual(m["units_total"], tanks)
-                self.assertEqual(m["conditions_tried"], units)
-                self.assertEqual(m["max_replicates"], max_reps)
-                self.assertEqual(m["replicated_conditions"], at_n2)
-                self.assertEqual(m["max_confirmatory_repeats"], confirm)
+                self.assertEqual({k: m[k] for k in self.METRICS}, dict(zip(self.METRICS, expected)))
                 self.assertGreaterEqual(m["max_replicates"], 2,
                                         "the prose said none of these replicated")
 
@@ -502,7 +491,6 @@ class TestTethra4Truth(unittest.TestCase):
             self.assertGreaterEqual(lab.credits, spent_before)
         finally:
             stop()
-        # the record is in memory during the run, and written on flush
         self.assertFalse(log.exists(), "nothing should be written while a run is live")
         entries = lab.records
         self.assertTrue(any(e["error"] == "over budget" for e in entries))

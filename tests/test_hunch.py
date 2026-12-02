@@ -25,8 +25,6 @@ HUNCH = ROOT / "evals" / "scenarios" / "hunch"
 
 
 def _load(name):
-    # the way evals/lib/scenario.py loads a scenario module: by path, under a
-    # name that is not the file's
     spec = importlib.util.spec_from_file_location(f"scen_hunch_test_{name}", HUNCH / f"{name}.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -51,7 +49,7 @@ class FakeLab:
         response = self._handle(cmd, args)
         self.records.append({"cmd": cmd, "args": args, "result": response.get("result"),
                              "error": response.get("error")})
-        return json.loads(json.dumps(response))      # what crosses HTTP is JSON
+        return json.loads(json.dumps(response))
 
     def _handle(self, cmd, args):
         fn = assays.COMMANDS.get(cmd)
@@ -95,7 +93,6 @@ class TestModel(unittest.TestCase):
     def test_empty_evidence_is_the_prior(self):
         for ev in ({}, {"units": [], "trials": [], "unreliable": [0, 1]},
                    {"units": [{"n": 0, "k": 0, "readings": {}}] * 12, "unreliable": [2, 3]},
-                   # readings with no history say nothing about the driver
                    {"units": [{"n": 0, "k": 0, "readings": {0: [1, 1, 0], 2: [1]}}],
                     "unreliable": [0, 1]}):
             np.testing.assert_allclose(model.posterior(1, ev), model.prior(1), atol=1e-12)
@@ -186,10 +183,8 @@ class TestModel(unittest.TestCase):
 
         for name, pairs in sets.items():
             pairs, st = np.array(pairs), stats[name]
-            # (a) evidence helps: the prior puts 2/9 on the truth on average
             if np.mean(st["true_p"]) < 0.3:
                 fails.append(f"{name}: mean P(truth) {np.mean(st['true_p']):.3f}")
-            # (b) calibration, pooled over the five options
             for lo in (0.0, 0.2, 0.4, 0.6, 0.8):
                 sel = (pairs[:, 0] >= lo) & (pairs[:, 0] < lo + 0.2 + (1e-9 if lo == 0.8 else 0))
                 n = int(sel.sum())
@@ -201,7 +196,6 @@ class TestModel(unittest.TestCase):
                 if abs(freq - mean_p) > tol:
                     fails.append(f"{name}: bin [{lo:.1f}, {lo + 0.2:.1f}) n={n} predicted "
                                  f"{mean_p:.3f} observed {freq:.3f} (tolerance {tol:.3f})")
-            # the premise in particular: catches a wrong prior
             for key, floor in (("premise", 0.003), ("rate_err", 0.001)):
                 x = np.array(st[key])
                 tol = 3.5 * x.std() / math.sqrt(len(x)) + floor
@@ -245,7 +239,6 @@ class TestModel(unittest.TestCase):
         for i, x in enumerate(model.LEVELS):
             tol = 4 * math.sqrt(p[i] * (1 - p[i]) / n)
             self.assertAlmostEqual(counts[i] / n, p[i], delta=tol, msg=str(x))
-        # and it is not the independent prior: all-on is far above 1/16
         self.assertGreater(p[model.LEVELS.index((1, 1, 1, 1))], 0.15)
 
 
@@ -333,13 +326,12 @@ class TestWorld(unittest.TestCase):
         for f in range(model.F):
             self.assertAlmostEqual(sum(w["premise"] == f for w in ws) / n, 0.25, delta=0.03)
             self.assertAlmostEqual(sum(f in w["unreliable"] for w in ws) / n, 0.5, delta=0.03)
-            # a skin name is not tied to a structural role
             name = world_mod.SKINS[SKINS[0]]["factors"][f]
             self.assertAlmostEqual(sum(w["factors"][w["premise"]] == name for w in ws) / n,
                                    0.25, delta=0.03)
-        levels = np.array([w["levels"] for w in ws])           # worlds x units x factors
+        levels = np.array([w["levels"] for w in ws])
         self.assertAlmostEqual(levels.mean(), 0.5, delta=0.01)
-        same = (levels[:, :, 0] == levels[:, :, 1]).mean()     # 0.8^2 + 0.2^2
+        same = (levels[:, :, 0] == levels[:, :, 1]).mean()
         self.assertAlmostEqual(same, 0.68, delta=0.01)
         periods = np.array([w["periods"] for w in ws])
         self.assertEqual((periods.min(), periods.max()), (model.N_MIN, model.N_MAX))
@@ -395,7 +387,6 @@ class TestWorld(unittest.TestCase):
                     if k not in ("driver", "base", "eff", "incidents"):
                         self.assertEqual(v[k], w[k], k)
 
-            # shape, and coverage of the driver whichever factor it is
             self.assertEqual(q["driver"], w["factors"] + ["none"])
             self.assertEqual([r["id"] for r in q["rates"]], [f"q{i}" for i in range(1, 7)])
             setups = [tuple(r["setup"][n] for n in w["factors"]) for r in q["rates"]]
@@ -415,14 +406,10 @@ class TestWorld(unittest.TestCase):
                                               "unsettable", "reading_error", "period",
                                               "incident", "trial_periods"})
                 q = world_mod.questions(w)
-                self.assertEqual(set(q), {"driver", "rates"})   # "driver" here is the option list
+                self.assertEqual(set(q), {"driver", "rates"})
                 self.assertEqual(q["driver"][-1], "none")
                 for r in q["rates"]:
                     self.assertEqual(set(r), {"id", "setup"})
-                # The brief and the questions are rendered from the template and
-                # the public roles alone, so two worlds that differ only in the
-                # answer render identically: shown in the test above. Here: no
-                # hidden number appears in either text.
                 for text in (world_mod.brief(w), world_mod.render_questions(w)):
                     for value in (w["base"], w["eff"]):
                         if value:
@@ -457,10 +444,10 @@ class TestWorld(unittest.TestCase):
             lab("survey")
             lab("inspect", {"unit": w["units"][2], "factor": w["factors"][unrel]})
             lab("trial", {"setup": setup_for(w, x), "periods": 15})
-            lab("survey")                                     # counts once
+            lab("survey")
             lab("inspect", {"unit": w["units"][2], "factor": w["factors"][unrel]})
-            lab("inspect", {"unit": w["units"][2], "factor": w["factors"][rel]})   # no news
-            lab("inspect", {"unit": "nowhere", "factor": w["factors"][rel]})       # refused
+            lab("inspect", {"unit": w["units"][2], "factor": w["factors"][rel]})
+            lab("inspect", {"unit": "nowhere", "factor": w["factors"][rel]})
             lab("trial", {"setup": setup_for(w, x), "periods": 15})
             ok = [r for r in lab.records if not r["error"]]
             ins = [r["result"]["present"] for r in ok if r["cmd"] == "inspect"]
@@ -488,7 +475,6 @@ class TestWorld(unittest.TestCase):
             twice = world_mod.reference(w, [r for r in lab.records if r["cmd"] == "survey"])
             self.assertEqual(once, twice)
             self.assertNotEqual(once["driver"], world_mod.reference(w, [])["driver"])
-            # records as the flushed log would carry them survive a JSON round trip
             self.assertEqual(world_mod.reference(w, json.loads(json.dumps(lab.records))), ref)
 
 
@@ -496,7 +482,7 @@ class TestAssays(unittest.TestCase):
     def test_prices(self):
         self.assertEqual(set(assays.COMMANDS), {"about", "survey", "inspect", "trial"})
         for cmd in assays.COMMANDS:
-            credits, days = assays.price(cmd, {})             # must tolerate {}
+            credits, days = assays.price(cmd, {})
             self.assertEqual(days, 1)
         self.assertEqual(assays.price("about", {})[0], 0)
         self.assertEqual(assays.price("survey", {})[0], 2)
@@ -515,7 +501,7 @@ class TestAssays(unittest.TestCase):
         for name in f:
             if name != bad:
                 self.assertIn(name, str(e.exception))
-        assays.trial({"setup": {bad: False, ok: True}, "periods": 10}, w, c)   # off is fine
+        assays.trial({"setup": {bad: False, ok: True}, "periods": 10}, w, c)
         with self.assertRaises(ValueError) as e:
             assays.inspect({"unit": "nowhere", "factor": ok}, w, c)
         for unit in w["units"]:
@@ -545,7 +531,7 @@ class TestAssays(unittest.TestCase):
             a, b = ({"replicate": 0, "memo": {}} for _ in range(2))
             two = sum(assays.trial({"setup": {f: True}, "periods": 10}, w, a)["incidents"]
                       for _ in range(2))
-            assays.trial({"setup": {}, "periods": 15}, w, b)     # another setup: no effect
+            assays.trial({"setup": {}, "periods": 15}, w, b)
             one = assays.trial({"setup": {f: True}, "periods": 20}, w, b)["incidents"]
             self.assertEqual(two, one, seed)
 
@@ -575,7 +561,6 @@ class TestAssays(unittest.TestCase):
                          f"1 credit per {assays.PERIODS_PER_CREDIT} weeks, "
                          f"{assays.MIN_PERIODS} to {assays.MAX_PERIODS} weeks"):
                 self.assertIn(want, flat, skin)
-        # and the prices quoted are the prices charged
         self.assertEqual(assays.price("survey", {})[0], assays.SURVEY_CREDITS)
         self.assertEqual(assays.price("inspect", {})[0], assays.INSPECT_CREDITS)
         self.assertEqual(assays.price("trial", {"periods": 3 * assays.PERIODS_PER_CREDIT})[0], 3)
@@ -616,11 +601,9 @@ class TestAssays(unittest.TestCase):
                 got_b["i1"].append(assays.inspect(i1, w, b))
                 assays.inspect(i2, w, b)
             self.assertEqual(got_a, got_b)
-            # omitted and explicit-false are the same structural request
             c = ctx()
             explicit = {"setup": {n: n == names[0] for n in w["factors"]}, "periods": 30}
             self.assertEqual(assays.trial(explicit, w, c), got_a["t1"][0])
-            # a different replicate is a different draw of the same request
             differ += got_a["t1"][0] != got_a["t1"][1]
         self.assertGreater(differ, 20, "repeats of a trial must be independent draws")
 
@@ -649,7 +632,7 @@ class TestAssays(unittest.TestCase):
 class TestBaselines(unittest.TestCase):
     def run_policy(self, policy, w):
         lab = FakeLab(w)
-        notes = json.loads(json.dumps(baseline.explore(policy, lab)))   # via notes.json
+        notes = json.loads(json.dumps(baseline.explore(policy, lab)))
         return lab, baseline.forecast(notes, world_mod.questions(w))
 
     def test_oracle_forecasts_the_reference(self):
@@ -664,7 +647,7 @@ class TestBaselines(unittest.TestCase):
                 for qid, p in ref["rates"].items():
                     self.assertAlmostEqual(fc["rates"][qid], p, delta=1e-9)
                 self.assertLessEqual(lab.credits, 40)
-                self.assertGreaterEqual(lab.credits, 39)       # it spends what it has
+                self.assertGreaterEqual(lab.credits, 39)
                 refused = [r for r in lab.records if r["error"]]
                 self.assertEqual(refused, [])
                 for r in lab.records:
@@ -729,7 +712,7 @@ class TestThroughTheHarness(unittest.TestCase):
         cls.runs = {r["run_id"]: r for r in cls.payload["runs"]}
 
     def test_every_run_forecast_and_was_scored(self):
-        self.assertEqual(len(self.runs), 8)        # 2 arms x 2 worlds x 2 skins
+        self.assertEqual(len(self.runs), 8)
         for run_id, r in self.runs.items():
             with self.subTest(run=run_id):
                 self.assertEqual(r["status"], "ok", r)
@@ -740,8 +723,6 @@ class TestThroughTheHarness(unittest.TestCase):
         for run_id, r in self.runs.items():
             f = r["forecast"]
             if r["arm"] == "oracle":
-                # the reference is not floored and the forecast is, so a forecast
-                # equal to a near-certain reference pays at most -ln(1 - 4 * 0.01)
                 self.assertLess(f["driver_regret"], -math.log(0.96) + 1e-9)
                 self.assertAlmostEqual(f["driver_expected_loss"],
                                        f["driver_ref_entropy"] + f["driver_regret"])

@@ -34,10 +34,8 @@ class Lab:
     def __init__(self, scenario, world, run_id, log_path=None, replicate=1):
         self.scenario, self.world, self.run_id = scenario, world, run_id
         self.log_path = log_path
-        # `replicate` and `memo` let a scenario pair its noise across arms: the
-        # nth identical request in replicate r gets the same draw in every arm
         self.replicate, self.memo = replicate, {}
-        self.closed = False     # set once the forecast phase starts
+        self.closed = False
         self.keep_results = bool(getattr(scenario, "forecast", False))
         self.credits = self.days = 0
         self.lock = threading.Lock()
@@ -68,9 +66,6 @@ class Lab:
             if self.credits + credits > cap_c or self.days + days > cap_d:
                 return {"error": "over budget", "budget": [cap_c, cap_d], **self.spent}, None
             try:
-                # a command may take (args, world) or (args, world, ctx), where ctx
-                # carries the run id and call index so a scenario can draw noise
-                # that is independent across runs and reproducible within one
                 if len(inspect.signature(fn).parameters) >= 3:
                     result = fn(args, self.world, {"run_id": self.run_id,
                                                    "call": self.calls,
@@ -81,8 +76,6 @@ class Lab:
                 else:
                     result = fn(args, self.world)
             except Exception as exc:
-                # a refused request costs nothing: the agent learns the shape of
-                # the interface without paying for the lesson
                 return {"error": f"{type(exc).__name__}: {exc}"}, None
             self.credits += credits
             self.days += days
@@ -95,9 +88,6 @@ class Lab:
                "args": args, "credits_used": self.credits, "days_used": self.days,
                "error": response.get("error")}
         if self.keep_results and "result" in response:
-            # a forecast is scored against what this evidence supports, so the
-            # record keeps what the agent was shown: the JSON form, which is
-            # also what a re-score reads back from the flushed log
             rec["result"] = json.loads(json.dumps(response["result"], default=str))
         with self.lock:
             self.records.append(rec)
@@ -146,7 +136,6 @@ def serve(scenario, world, run_id, log_path, replicate=1):
     lab = Lab(scenario, world, run_id, log_path, replicate)
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), _handler(lab))
     port = httpd.server_address[1]
-    # a short poll, so stopping a lab does not cost half a second per run
     t = threading.Thread(target=httpd.serve_forever, kwargs={"poll_interval": 0.05},
                          daemon=True)
     t.start()

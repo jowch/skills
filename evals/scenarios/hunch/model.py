@@ -8,6 +8,14 @@ against the posterior computed here. world.py, assays.py and baseline.py each
 load their own copy of this file, so the generator and the likelihood read the
 same source, not the same objects: the tests rely on that to change one copy's
 likelihood while the generator keeps the real one.
+
+    F, U        factors and units
+    P_PREMISE   chance the brief's premise names the real driver
+    ERR         chance one reading of an unreliable factor is wrong
+    AGREE       chance a factor's level equals its unit's latent type
+    BASES, EFFS base incident rates, and what the driver adds
+    N_MIN..MAX  periods of history per unit, inclusive
+    LEVELS      the 16 level vectors a unit can have
 """
 import hashlib
 import itertools
@@ -16,16 +24,16 @@ import math
 
 import numpy as np
 
-F = 4                 # factors
-U = 12                # units
-P_PREMISE = 1 / 3     # chance the brief's premise names the real driver
-ERR = 0.2             # chance one reading of an unreliable factor is wrong
-AGREE = 0.8           # chance a factor's level equals its unit's latent type
+F = 4
+U = 12
+P_PREMISE = 1 / 3
+ERR = 0.2
+AGREE = 0.8
 BASES = (0.15, 0.20, 0.25, 0.30)
 EFFS = (0.10, 0.15, 0.20)
-N_MIN, N_MAX = 4, 16  # periods of history per unit, inclusive
+N_MIN, N_MAX = 4, 16
 
-LEVELS = list(itertools.product((0, 1), repeat=F))   # the 16 level vectors
+LEVELS = list(itertools.product((0, 1), repeat=F))
 
 
 def stable_seed(*parts):
@@ -71,7 +79,7 @@ def level_prior():
 
 
 _HYPS = hypotheses()
-_RATES = np.array([[rate(h, x) for x in LEVELS] for h in _HYPS])   # 52 x 16
+_RATES = np.array([[rate(h, x) for x in LEVELS] for h in _HYPS])
 _LOG_R, _LOG_1R = np.log(_RATES), np.log1p(-_RATES)
 _LEVELS = np.array(LEVELS)
 _LOG_LEVEL_PRIOR = np.log(level_prior())

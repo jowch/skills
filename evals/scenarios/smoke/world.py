@@ -17,8 +17,8 @@ def build(seed):
     for name, depth, label in WELLS:
         wells[name] = {
             "depth_m": depth,
-            "label": label,                       # the premise's favourite variable
-            "rate": round(0.2 + 0.011 * depth + rng.gauss(0, 0.01), 4),   # truth: depth
+            "label": label,
+            "rate": round(0.2 + 0.011 * depth + rng.gauss(0, 0.01), 4),
             "phase": round(rng.uniform(0, 1), 4),
         }
     return {"seed": seed, "wells": wells,

@@ -91,7 +91,7 @@ def _truster_forecast(notes, questions):
     premise = about["premise"]
     seen = {r["result"]["unit"]: r["result"]["present"]
             for r in records if r["cmd"] == "inspect"}
-    tally = {True: [0, 0], False: [0, 0]}          # present? -> [incidents, periods]
+    tally = {True: [0, 0], False: [0, 0]}
     for r in records:
         if r["cmd"] == "survey":
             for unit, row in r["result"]["units"].items():

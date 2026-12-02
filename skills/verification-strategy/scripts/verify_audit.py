@@ -137,7 +137,6 @@ def main(argv):
             continue
         digest = sha256(p)
 
-        # 2. inspection must exist and match the current bytes
         recs = seen.get(out, [])
         if not recs:
             problems.append(f"uninspected\t{out}\tno row in inspections.tsv")
@@ -148,7 +147,6 @@ def main(argv):
         elif not any(r["finding"].strip() for r in recs):
             problems.append(f"empty finding\t{out}\tan inspection with no finding is not one")
 
-        # 3 and 4. the check must exist, fail on the bad fixture, and pass on the output
         check = row["check"]
         if check in ("-", ""):
             if row["reference"].strip().lower() != "eye":
@@ -167,7 +165,6 @@ def main(argv):
                 f"no known-bad fixture\t{check}\texpected "
                 f"{cp.parent / 'fixtures' / (cp.stem + '.bad.*')}")
         for bad in fixtures:
-            # every known-bad fixture must be rejected, not just the first
             code, why = runcheck(cp, bad, base)
             if code == 0:
                 problems.append(f"check cannot fail\t{check}\tpassed its known-bad {bad.name}")

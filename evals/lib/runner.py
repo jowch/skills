@@ -94,8 +94,6 @@ def require_sandbox(scenario, arm, allow_unsandboxed=False):
 
 def _launch(scenario, arm, key, run_dir, run_id, out, env):
     """Run arm[key] in the run directory. Returns (returncode, "ok" | "timeout")."""
-    # `sandbox` is a command prefix, so an author who needs real isolation
-    # can wrap the agent (bwrap, a container, a separate user).
     cmd = [str(c).format(dir=str(run_dir), readme=str(run_dir / "README.md"),
                          run_id=run_id, scenario=str(scenario.root))
            for c in list(arm.get("sandbox") or []) + list(arm[key])]
@@ -125,17 +123,22 @@ def score_forecast(scenario, world, records, path):
 
 def run_one(scenario, arm, run_id, out_dir, skills_root=None, world=None, env=None,
             allow_unsandboxed=False, replicate=1, variant=None):
+    """One run: launch the arm against its own lab, then score what it left.
+
+    A reused output directory is refused, because run ids repeat between sweeps
+    and the last run's forecast.json would be scored as this one's. The forecast
+    is copied beside the log, outside the run directory, so a re-score reads it
+    as it stood when the run ended. A run that never reached the lab is not
+    asked to forecast: it would put a prior-only answer into the arm's mean. A
+    truncated or failed run that did gather evidence still forecasts.
+    """
     require_sandbox(scenario, arm, allow_unsandboxed)
     run_dir = out_dir / "work" / arm["name"] / run_id
     log_dir = out_dir / "logs"
     log_dir.mkdir(parents=True, exist_ok=True)
     log_path = log_dir / f"{run_id}.jsonl"
-    # kept beside the log, outside the run directory, so a re-score reads the
-    # forecast as it stood when the run ended
     forecast_path = log_dir / f"{run_id}.forecast.json"
     world = scenario.build_world() if world is None else world
-    # Run ids repeat between sweeps, so a reused --out would hand this run the
-    # last one's files: its forecast.json would be scored as this run's answer.
     if run_dir.exists() and any(run_dir.iterdir()):
         raise ScenarioError(
             f"{run_dir} already holds a run. Results from a reused output "
@@ -154,16 +157,10 @@ def run_one(scenario, arm, run_id, out_dir, skills_root=None, world=None, env=No
             if status == "ok" and returncode != 0:
                 status = f"agent exited {returncode}"
             if not any(r["error"] is None for r in lab.records):
-                # no evidence, so nothing to forecast from: scoring its answer
-                # would put a prior-only run into the arm's mean
                 if status == "ok":
                     status = "harness: the agent never reached the lab"
             elif scenario.forecast:
-                # a truncated or failed run still gets to forecast: what it
-                # concluded from the evidence it did gather is data
                 lab.closed = True
-                # the questions were unknown until now, so anything already
-                # here by this name is not an answer to them
                 (run_dir / "forecast.json").unlink(missing_ok=True)
                 (run_dir / "QUESTIONS.md").write_text(
                     scenario.world_mod.render_questions(world))
@@ -180,9 +177,6 @@ def run_one(scenario, arm, run_id, out_dir, skills_root=None, world=None, env=No
         stop()
     elapsed = round(time.time() - started, 1)
 
-    # Written for reading afterwards. The score comes from memory, because an
-    # agent that can run a shell can reach this file; marking it read-only would
-    # not stop it (the runs often run as root) and would only look like a defence.
     lab.flush(log_path)
     m = metrics_mod.measure(scenario, log_path, entries=lab.records)
     checks = metrics_mod.run_checks(scenario, m)
@@ -214,12 +208,11 @@ def default_out_dir(scenario):
 def sweep(scenario, arms=None, runs_per_arm=None, out_dir=None, skills_root=None, env=None,
           allow_unsandboxed=False, worlds=None, skins=None):
     names = arms or [a["name"] for a in scenario.arms]
-    for name in names:      # before anything runs, not halfway through a sweep
+    for name in names:
         require_sandbox(scenario, scenario.arm(name), allow_unsandboxed)
     out_dir = Path(out_dir or default_out_dir(scenario)).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
     n = runs_per_arm or int(scenario.config.get("runs_per_arm") or 1)
-    # each world is built once and shared by every arm, so arms are comparable
     variants = scenario.variants(worlds, skins)
     built = [(v, scenario.build_variant(v) if scenario.forecast else scenario.build_world())
              for v in variants]

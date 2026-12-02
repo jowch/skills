@@ -134,8 +134,6 @@ def rename_skill(d):
                          count=1, flags=re.M))
 
 
-# One mutation per check in plugin_problems, with a fragment of the message it
-# must produce. A check missing from this table can be broken without notice.
 KNOWN_BAD = {
     "marketplace json invalid": (write(".claude-plugin/marketplace.json", "{"),
                                  "marketplace.json unreadable"),
@@ -190,8 +188,6 @@ def validator_findings(report, kind):
 
 
 def is_missing_version(w):
-    # The validator suggests a semver pin. This repo leaves version out on
-    # purpose (see the 'version' check above), so that one warning is expected.
     return w["path"].endswith("version") and "No version specified" in w["message"]
 
 

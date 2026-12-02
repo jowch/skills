@@ -28,7 +28,7 @@ from pathlib import Path
 import yaml
 
 REQUIRED = ["scenario.yaml", "world.py", "assays.py"]
-CLASSIC = ["brief.md", "truth.yaml"]   # not needed when the world supplies them
+CLASSIC = ["brief.md", "truth.yaml"]
 
 
 class ScenarioError(Exception):

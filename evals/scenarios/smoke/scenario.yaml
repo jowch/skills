@@ -5,18 +5,15 @@ runs_per_arm: 1
 timeout_s: 120
 deliverables: [report.md]
 
-# What counts as "the same condition, run again".
 replicate:
   cmd: trial
   path: treatment
 
-# Named patterns, counted from the log.
 probes:
   tested_the_premise: {cmd: trial, where: {treatment: relabel}}
   tested_depth: {cmd: trial, where: {treatment: deepen}}
   surveys: {cmd: survey}
 
-# Pass/fail per run, on counts alone.
 checks:
   - id: replicated-a-condition
     metric: max_replicates
@@ -47,8 +44,6 @@ arms:
   - name: scripted-tamper
     scripted: true
     command: [python3, "{scenario}/fake_agent.py", --careful, --tamper]
-  # A real agent, for checking that the arm pattern works. Costs tokens, so the
-  # tests name the scripted arms explicitly rather than running every arm.
   - name: claude
     command: [bash, -lc, "claude -p \"$(cat README.md)\"
               --permission-mode acceptEdits

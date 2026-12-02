@@ -61,6 +61,21 @@ Requires Pillow, PyYAML and NumPy. Vector-figure tests also need
 plugin-manifest test also runs `claude plugin validate` when the `claude` CLI
 is installed.
 
+## Comments
+
+Code comments are banned unless they are essential, following pstack's
+`comment-sicko` agent. CI runs `python3 tools/check_comments.py` over every
+tracked `.py`, YAML and `.gitignore` file and fails on any `#` comment except
+tool directives (shebang, `noqa`, `type: ignore`, `pragma: no cover`, `fmt:`
+and the like, each matched to its full grammar) and comments that start with
+`why:`. A bare string used as a statement counts as a comment. A `why:` comment is for a
+constraint the code cannot express, usually one imposed by an outside tool;
+anything surprising in our own code is fixed by renaming or extracting instead.
+
+The script cannot judge whether a `why:` comment is essential; review does.
+It does not check docstrings, Markdown, shell or TOML files, or shell inside
+YAML block scalars such as a workflow's `run: |` steps.
+
 ## License
 
 MIT, see [`LICENSE`](LICENSE). Most skills derive from Lauren Tan's

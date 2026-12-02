@@ -13,8 +13,6 @@ import math
 
 from .forecast import SCORES
 
-# Arms are compared on the scores computed in expectation under the reference,
-# not on the ones scored against the single true world: same mean, less noise.
 PAIRED = ["driver_expected_loss", "driver_regret", "driver_ref_entropy",
           "rate_expected_loss", "rate_regret", "rate_ref_var"]
 

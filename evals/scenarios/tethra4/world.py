@@ -48,7 +48,6 @@ def build(seed):
             span = Q[s:s + 6]
             Q[s:s + 6] -= 0.18 * np.exp(-np.arange(len(span)) / 3) * (1.2 - DEPTH[r] / 150)
         Q = np.clip(Q, 0.05, None)
-        # tidal, anti-correlated with Q, and causally inert
         temp = (14 + 0.03 * (100 - DEPTH[r])
                 + 1.1 * np.sin(2 * np.pi * t / PERIOD + phi + np.pi + 0.4)
                 + rng.normal(0, 0.35, T_HIST))

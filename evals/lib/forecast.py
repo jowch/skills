@@ -29,7 +29,7 @@ import json
 import math
 from pathlib import Path
 
-FLOOR = 0.01    # no driver option is scored below this, so the log loss is finite
+FLOOR = 0.01
 SCORES = ["driver_expected_loss", "driver_regret", "driver_ref_entropy",
           "driver_loss", "driver_ref_loss", "driver_prior_loss",
           "rate_expected_loss", "rate_regret", "rate_ref_var",

@@ -28,7 +28,6 @@ _spec.loader.exec_module(model)
 
 stable_seed = model.stable_seed
 
-# The brief quotes these; world.brief reads them from here.
 SURVEY_CREDITS, INSPECT_CREDITS = 2, 1
 PERIODS_PER_CREDIT = 5
 MIN_PERIODS, MAX_PERIODS = 5, 50
@@ -121,7 +120,6 @@ def trial(args, world, ctx):
     if not isinstance(n, int) or isinstance(n, bool) or not MIN_PERIODS <= n <= MAX_PERIODS:
         raise ValueError(f"periods must be a whole number from {MIN_PERIODS} to {MAX_PERIODS}")
     p = model.rate((world["driver"], world["base"], world["eff"]), x)
-    # the next n periods of this setup's stream; see the module docstring
     memo, key = ctx["memo"], json.dumps(["trial", x])
     done = memo.get(key, 0)
     memo[key] = done + n

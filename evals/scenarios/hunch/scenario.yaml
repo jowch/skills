@@ -1,8 +1,4 @@
 name: hunch
-# Chosen on the public make-up of the twelve worlds, not on any score: of the
-# seeds 20261202.., this is the first whose worlds look like the generator's
-# long-run mix (premise right 4 of 12, no driver 2, driver unsettable 4, driver
-# unreliable 4). 20261202 itself has the premise right in 6 of 12.
 seed: 20261205
 budget: {credits: 40, days: 1000}
 worlds: 12
@@ -10,24 +6,10 @@ skins: [coater, bakery]
 timeout_s: 3600
 deliverables: [report.md]
 
-# The same setup run again is a replicate; a different setup is not.
 replicate:
   cmd: trial
   path: setup
 
-# `check` sweeps these two scripted arms over every world and refuses the
-# scenario unless the oracle beats the truster by `min_gap` on driver loss and
-# beats the prior. Driver loss against the truth, in nats:
-#
-#                      truster   survey only   oracle   prior
-#   the 12 worlds        2.24       0.91        0.33    1.56
-#   the generator        2.3        1.1         0.4     1.56   (150-1000 worlds)
-#
-# The shipped twelve are easier than the generator's average. The constants in
-# model.py were set so the evidence stays short: after the oracle has spent
-# the whole budget its top candidate is still below 0.9 in about half of the
-# generator's worlds. The first draft's constants let the survey alone reach
-# 0.26, which measures reading, not judgement.
 gate:
   floor: truster
   ceiling: oracle
@@ -43,9 +25,6 @@ arms:
     command: [python3, "{scenario}/baseline.py", --policy, oracle]
     forecast: [python3, "{scenario}/baseline.py", --policy, oracle, --forecast]
 
-  # Real agents. The prompt comes before --allowed-tools, which is variadic and
-  # would otherwise swallow it. The forecast phase continues the same session,
-  # so the agent answers from what it found, with the lab closed.
   - name: bare
     command: [bash, -lc, "claude -p \"$(cat README.md)\"
               --permission-mode acceptEdits
@@ -63,9 +42,6 @@ arms:
     forecast: [bash, -lc, "claude -p --continue \"$(cat QUESTIONS.md)\"
               --permission-mode acceptEdits
               --allowed-tools Bash Read Write Edit Glob Grep"]
-  # Same length of extra instruction as a skill description, with nothing in it
-  # but exhortation: separates "was told something" from "was told something
-  # useful".
   - name: placebo
     command: [bash, -lc, "claude -p \"$(cat README.md)
 

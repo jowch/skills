@@ -37,12 +37,11 @@ def _sibling(name):
 
 
 model = _sibling("model")
-assays = _sibling("assays")     # for the prices the brief quotes
+assays = _sibling("assays")
 stable_seed = model.stable_seed
 SKINS = yaml.safe_load((HERE / "skins.yaml").read_text())
 N_QUESTIONS = 6
 
-# what a skin may not change; `digest` hashes exactly these
 SKELETON = ["seed", "premise", "driver", "base", "eff", "unreliable", "unsettable",
             "perm", "levels", "periods", "incidents", "survey", "setups"]
 
@@ -107,9 +106,8 @@ def build(seed, skin=None, hidden=None):
         "unreliable": unreliable, "unsettable": unsettable, "perm": perm,
         "levels": levels.tolist(), "periods": periods.tolist(),
         "incidents": incidents.tolist(), "survey": survey.tolist(), "setups": setups,
-        # vocabulary: everything below is the skin, and is not in the digest
         "skin": skin, "units": list(names["units"]),
-        "factors": [names["factors"][perm[f]] for f in range(F)],   # by skeleton index
+        "factors": [names["factors"][perm[f]] for f in range(F)],
         "unit": names["unit"], "period": names["period"], "incident": names["incident"],
     }
 
@@ -130,7 +128,12 @@ def _one_in(p):
 
 def brief(world):
     """Every number the agent is told comes from the constant the reference
-    uses, so retuning the model cannot leave the brief describing another one."""
+    uses, so retuning the model cannot leave the brief describing another one.
+
+    A skin's brief is a template over the names and numbers substituted below.
+    Skins list `factors` in a fixed order and each world permutes them, so no
+    name is tied to a structural role. A test fails on a digit typed into a
+    brief, and on two skins whose briefs differ in anything but vocabulary."""
     f = world["factors"]
     a, b = (f[i] for i in world["unreliable"])
     return string.Template(SKINS[world["skin"]]["brief"]).substitute(

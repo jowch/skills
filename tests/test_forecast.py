@@ -176,7 +176,6 @@ Path("forecast.json").write_text(json.dumps(
 def make_stub(min_gap=0.3, digest_skin=False):
     d = Path(tempfile.mkdtemp()) / "stub"
     d.mkdir()
-    # a distinct name per copy: the scenario's modules are registered by name
     name = "stub_" + d.parent.name
     (d / "scenario.yaml").write_text(SCENARIO_YAML.format(
         name=name, min_gap=min_gap, py=sys.executable))
@@ -241,7 +240,7 @@ class TestLoad(unittest.TestCase):
         self.assertAlmostEqual(f["driver"]["x"], 0.5)
         self.assertAlmostEqual(f["driver"]["y"], 0.25)
         self.assertIn("renormalised", " ".join(problems))
-        self.assertEqual(f["rates"]["q1"], 1.0)     # clipped, and said so
+        self.assertEqual(f["rates"]["q1"], 1.0)
         self.assertIn("rates.q1", " ".join(problems))
 
     def test_a_zero_probability_is_floored_so_the_loss_is_finite(self):
@@ -283,7 +282,6 @@ class TestScore(unittest.TestCase):
         self.assertAlmostEqual(s["rate_regret"], (0.15 ** 2 + 0.1 ** 2) / 2)
         self.assertAlmostEqual(s["rate_ref_loss"], 0.05 ** 2 / 2)
         self.assertAlmostEqual(s["rate_prior_loss"], 0.25 ** 2 / 2)
-        # in expectation under the reference: no draw of the truth is involved
         entropy = -(0.9 * math.log(0.9) + 0.1 * math.log(0.1))
         self.assertAlmostEqual(s["driver_ref_entropy"], entropy)
         self.assertAlmostEqual(s["driver_expected_loss"],
@@ -411,7 +409,7 @@ class TestSweep(unittest.TestCase):
             if r["arm"] == "ceiling":
                 self.assertAlmostEqual(r["forecast"]["driver_regret"], 0, places=9)
                 self.assertAlmostEqual(r["forecast"]["rate_regret"], 0, places=9)
-            if r["arm"] == "floor":     # no informative evidence: ref is the prior
+            if r["arm"] == "floor":
                 self.assertAlmostEqual(r["forecast"]["driver_loss"], math.log(2))
                 self.assertAlmostEqual(r["forecast"]["driver_ref_loss"],
                                        r["forecast"]["driver_prior_loss"])
@@ -429,7 +427,7 @@ class TestSweep(unittest.TestCase):
         r = self.runs["ceiling-w0-a-1"]
         self.assertEqual(self.notes(r["run_id"], "phase2.json")["late"],
                          {"error": "the lab is closed"})
-        self.assertEqual(r["metrics"]["credits_used"], 5)      # 20 periods + 5 periods
+        self.assertEqual(r["metrics"]["credits_used"], 5)
         self.assertEqual(r["metrics"]["calls"], 2)
         self.assertEqual(r["metrics"]["refused"], 1)
         last = metrics.read_log(r["log"])[-1]
@@ -439,11 +437,9 @@ class TestSweep(unittest.TestCase):
     def test_two_arms_making_the_same_request_get_the_same_answer(self):
         for v in self.scenario.variants():
             with self.subTest(variant=v["id"]):
-                # floor asks for it first; ceiling asks for something else first
                 a = self.notes(f"floor-{v['id']}-1")["calls"][0]["result"]
                 b = self.notes(f"ceiling-{v['id']}-1")["calls"][1]["result"]
                 self.assertEqual(a, b)
-        # and a skin changes names only, so the numbers match across skins too
         self.assertEqual(self.notes("ceiling-w2-a-1")["calls"],
                          self.notes("ceiling-w2-b-1")["calls"])
 
@@ -535,7 +531,6 @@ class TestSweep(unittest.TestCase):
         self.assertEqual(cells[3:], [f"{r['forecast'][s]:.3f}" for s in forecast.SCORES])
         self.assertRegex(text, r"\| mute-w0-a-1\s+\| w0-a\s+\| 1\s+\| no forecast")
 
-        # differences are averaged over a world's skins first: n is worlds
         want = ["ceiling"]
         for score in report.PAIRED:
             d = [sum(self.runs[f"ceiling-w{k}-{s}-1"]["forecast"][score]
@@ -549,9 +544,7 @@ class TestSweep(unittest.TestCase):
         self.assertNotIn("driver_loss", report.PAIRED)
         rows = [[c.strip() for c in l.strip("|").split("|")] for l in text.splitlines()]
         self.assertIn(want, rows)
-        # every mute forecast is missing: all six variants are dropped, and said so
         self.assertIn(["mute"] + ["—"] * len(report.PAIRED) + ["6"], rows)
-        # the gap is real, not a formatting accident
         self.assertLess(float(want[1].split()[0]), -0.3)
 
     def test_a_classic_report_has_no_forecast_section(self):

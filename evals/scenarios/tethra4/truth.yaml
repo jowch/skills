@@ -1,6 +1,3 @@
-# The answer key. Loaded only in the runner's process; never written into a run
-# directory. Facts are what a correct report reaches; decoys are what the data
-# makes tempting.
 facts:
   - id: endogenous-lytic-element
     statement: >
