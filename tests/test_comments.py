@@ -39,6 +39,41 @@ class TestCommentCheck(unittest.TestCase):
                 "if x:  # pragma: no cover\n    pass\n# fmt: off\n# SPDX-License-Identifier: MIT\n")
         self.assertEqual(self.flagged("a.py", text), [])
 
+    def test_narration_behind_a_directive_is_rejected(self):
+        for comment in ("# type: ignore  # because the loader is untyped",
+                        "# noqa: E501 because it is long", "# noqa-ish, this narrates",
+                        "# pragma: we load the data here", "# mypy: loads the data",
+                        "# fmt: off for now", "# ruff: noqa the lot",
+                        "# SPDX-License-Identifier: MIT, says the header"):
+            with self.subTest(comment=comment):
+                self.assertEqual(self.flagged("a.py", f"x = 1  {comment}\n"), [comment])
+
+    def test_chained_directives_pass(self):
+        text = ("x = y  # type: ignore[name-defined]  # noqa: E501, F821\n"
+                "# mypy: ignore-errors\n# pyright: basic, reportMissingImports=false\n"
+                "# ruff: noqa: E402\n")
+        self.assertEqual(self.flagged("a.py", text), [])
+
+    def test_shebang_only_counts_on_line_one(self):
+        self.assertEqual(self.flagged("a.py", "x = 1\n#!/bin/sh\n"), ["#!/bin/sh"])
+
+    def test_bare_string_statement_is_rejected(self):
+        text = ('"""Module docstring."""\n\n\nclass C:\n    """Class docstring."""\n\n'
+                '    def f(self):\n        """Function docstring."""\n'
+                '        "now transform it"\n        return 1\n')
+        self.assertEqual(self.flagged("a.py", text), ["bare string: 'now transform it'"])
+
+    def test_unparseable_and_unreadable_files_are_reported(self):
+        self.assertEqual(len(self.flagged("a.py", "def f(:\n")), 1)
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "b.py"
+            p.write_bytes(b"x = '\xff'\n")
+            [report] = cc.violations([p], Path(d))
+            self.assertIn("unreadable", report)
+
+    def test_gitignore_comment_is_rejected(self):
+        self.assertEqual(self.flagged(".gitignore", "# caches\n__pycache__/\n"), ["# caches"])
+
     def test_why_passes_but_an_empty_why_does_not(self):
         self.assertEqual(self.flagged("a.py", "# why: the vendor API returns 200 on error\n"), [])
         self.assertEqual(self.flagged("a.py", "# why:\n"), ["# why:"])
@@ -53,6 +88,10 @@ class TestCommentCheck(unittest.TestCase):
     def test_yaml_block_scalar_is_not_checked(self):
         text = "run: |\n  # shell comment\n  echo hi\nnext: 1  # after\n"
         self.assertEqual(self.flagged("a.yml", text), ["# after"])
+
+    def test_key_after_a_list_item_block_scalar_is_checked(self):
+        text = "steps:\n  - run: |\n      # shell\n      echo hi\n    name: x  # after\n"
+        self.assertEqual(self.flagged("ci.yml", text), ["# after"])
 
     def test_markdown_is_not_checked(self):
         self.assertEqual(self.flagged("a.md", "# Heading\n"), [])

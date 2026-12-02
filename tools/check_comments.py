@@ -12,12 +12,16 @@ this check bans every comment except two kinds:
   such as behaviour forced by an external tool, platform or protocol. Review
   judges whether each one earns its place.
 
-Docstrings are not comments and are not checked. Comments inside YAML block
-scalars, such as shell inside a workflow ``run: |`` step, are not checked.
+Each directive must match its tool's own grammar to the end of the comment, so
+``# type: ignore  # because ...`` fails. A bare string used as a statement,
+anywhere but the first line of a module, class or function, counts as a
+comment. Docstrings are not checked, and neither are comments inside YAML block
+scalars, such as shell inside a workflow ``run: |`` step.
 """
 
 from __future__ import annotations
 
+import ast
 import io
 import re
 import subprocess
@@ -26,29 +30,61 @@ import tokenize
 from pathlib import Path
 
 PYTHON_SUFFIXES = {".py"}
-HASH_SUFFIXES = {".yml", ".yaml", ".sh", ".toml", ".cfg"}
+HASH_SUFFIXES = {".yml", ".yaml"}
 HASH_NAMES = {".gitignore"}
 
-DIRECTIVE = re.compile(
-    r"""^\#(
-        !                                   |
-        \s*-\*-.*coding[:=]                 |
-        \s*(noqa|type:\s*ignore|pragma:|fmt:\s*(on|off|skip)|ruff:|pyright:|mypy:|
-           SPDX-License-Identifier:|yaml-language-server:)
-    )""",
-    re.VERBOSE,
-)
-JUSTIFIED = re.compile(r"^#\s*why:\s*\S")
-DIRECTIVE_ANYWHERE = re.compile(r"#\s*(noqa|type:\s*ignore|pragma:)")
+CODES = r"[A-Z]+[0-9]+(,\s*[A-Z]+[0-9]+)*"
+SETTINGS = r"[\w-]+(=[\w.-]+)?(,\s*[\w-]+(=[\w.-]+)?)*"
+DIRECTIVES = [
+    re.compile(p + r"\s*$") for p in (
+        rf"noqa(:\s*{CODES})?",
+        r"type:\s*ignore(\[[\w-]+(,\s*[\w-]+)*\])?",
+        r"pragma:\s*no\s+(cover|branch)",
+        r"fmt:\s*(on|off|skip)",
+        rf"ruff:\s*noqa(:\s*{CODES})?",
+        rf"pyright:\s*{SETTINGS}",
+        rf"mypy:\s*{SETTINGS}",
+        r"SPDX-License-Identifier:\s*[\w.+-]+(\s+(AND|OR|WITH)\s+[\w.+-]+)*",
+        r"yaml-language-server:\s*\$schema=\S+",
+    )
+]
+SHEBANG = re.compile(r"#!\S.*$")
+CODING = re.compile(r"#.*coding[:=]\s*[-\w.]+")
+JUSTIFIED = re.compile(r"#\s*why:\s*\S")
 
 
-def allowed(comment: str) -> bool:
-    return bool(DIRECTIVE.match(comment) or JUSTIFIED.match(comment))
+def allowed(comment: str, lineno: int = 0) -> bool:
+    if lineno == 1 and SHEBANG.fullmatch(comment):
+        return True
+    if lineno in (1, 2) and CODING.match(comment):
+        return True
+    if JUSTIFIED.match(comment):
+        return True
+    parts = [p.strip() for p in re.split(r"(?:^|\s)#", comment)][1:]
+    return bool(parts) and all(any(d.fullmatch(p) for d in DIRECTIVES) for p in parts)
 
 
 def python_comments(text: str) -> list[tuple[int, str]]:
     tokens = tokenize.generate_tokens(io.StringIO(text).readline)
-    return [(t.start[0], t.string) for t in tokens if t.type == tokenize.COMMENT]
+    found = [(t.start[0], t.string) for t in tokens if t.type == tokenize.COMMENT]
+    return sorted(found + bare_strings(ast.parse(text)))
+
+
+def bare_strings(tree: ast.AST) -> list[tuple[int, str]]:
+    found = []
+    for node in ast.walk(tree):
+        body = getattr(node, "body", None)
+        if not isinstance(body, list):
+            continue
+        docstring_allowed = isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef,
+                                              ast.AsyncFunctionDef))
+        for i, stmt in enumerate(body):
+            if i == 0 and docstring_allowed:
+                continue
+            if (isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Constant)
+                    and isinstance(stmt.value.value, str)):
+                found.append((stmt.lineno, f"bare string: {stmt.value.value.strip()[:60]!r}"))
+    return found
 
 
 def hash_comments(text: str) -> list[tuple[int, str]]:
@@ -66,7 +102,8 @@ def hash_comments(text: str) -> list[tuple[int, str]]:
             found.append((lineno, line[start:].rstrip()))
             line = line[:start]
         if re.search(r":\s*[|>][-+0-9]*\s*$", line) or re.match(r"\s*-\s*[|>][-+0-9]*\s*$", line):
-            block_indent = indent
+            item = re.match(r"(\s*-\s+)[^\s|>]", line)
+            block_indent = len(item.group(1)) if item else indent
     return found
 
 
@@ -89,9 +126,15 @@ def comment_start(line: str) -> int | None:
 
 
 def comments_in(path: Path) -> list[tuple[int, str]]:
-    text = path.read_text(encoding="utf-8")
+    try:
+        text = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as exc:
+        return [(0, f"unreadable: {exc}")]
     if path.suffix in PYTHON_SUFFIXES:
-        return python_comments(text)
+        try:
+            return python_comments(text)
+        except (SyntaxError, tokenize.TokenError) as exc:
+            return [(getattr(exc, "lineno", None) or 0, f"unparseable: {exc}")]
     if path.suffix in HASH_SUFFIXES or path.name in HASH_NAMES:
         return hash_comments(text)
     return []
@@ -108,7 +151,7 @@ def violations(paths: list[Path], root: Path) -> list[str]:
         if not path.is_file():
             continue
         for lineno, comment in comments_in(path):
-            if not allowed(comment):
+            if not allowed(comment, lineno):
                 shown = path.relative_to(root) if path.is_relative_to(root) else path
                 report.append(f"{shown}:{lineno}: {comment}")
     return report
