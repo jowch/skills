@@ -13,13 +13,18 @@ Options for `run`:
     --skills-root DIR   where an arm's `skills:` are copied from (default: ./skills)
     --judge CMD         score the written report against the hidden truth with CMD.
                         Model-scored and reported separately. Off by default.
+    --no-sandbox        run arms that have neither `sandbox:` nor `scripted: true`.
+                        Such an agent can read the hidden world; refused by default.
+    --worlds N          forecast-scored scenarios: only the first N worlds
+    --skins a,b         forecast-scored scenarios: only these skins
 
-The world is built once per sweep, so every arm sees the same data. The hidden
-state and the truth never enter a run directory.
+Each world is built once per sweep and shared by every arm, so arms see the
+same data. The hidden state and the truth never enter a run directory.
 """
 import argparse
 import json
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -58,6 +63,8 @@ def cmd_check(a):
         print(f"\tcmd {name}\t{c} credits, {d} days")
     facts = (s.truth.get("facts") or [])
     decoys = (s.truth.get("decoys") or [])
+    if s.forecast:
+        return check_forecast(s)
     print(f"\t{len(facts)} facts, {len(decoys)} decoys, "
           f"{len(s.config.get('checks') or [])} checks, {len(s.probes)} probes")
     if not facts:
@@ -73,11 +80,62 @@ def cmd_check(a):
     return 0
 
 
+def check_forecast(s):
+    """A forecast-scored scenario has no truth file to count facts in. What it
+    must show instead: the skins are the same world, and the scoring separates
+    its own floor arm from its ceiling arm, with the ceiling beating the prior."""
+    seen = {skin: s.world_mod.digest(s.build_world(skin=skin)) if hasattr(s.world_mod, "digest")
+            else None for skin in s.skins}
+    if len(set(seen.values())) > 1:
+        print(f"FAIL\tthe digest differs between skins for the same seed: {seen}.\n"
+              "\tA skin may change names only, or arms are not compared on one world.")
+        return 1
+    if s.skins:
+        print(f"PASS\tthe world is the same under every skin ({', '.join(s.skins)})")
+    if not s.gate:
+        print("FAIL\tscenario.yaml declares no gate (floor, ceiling, min_gap), so "
+              "nothing shows the scoring can tell a good forecast from a poor one")
+        return 1
+    floor, ceiling, min_gap = s.gate["floor"], s.gate["ceiling"], s.gate.get("min_gap", 0)
+    with tempfile.TemporaryDirectory() as tmp:
+        runs = runner.sweep(s, arms=[floor, ceiling], runs_per_arm=1, out_dir=tmp,
+                            skins=s.skins[:1] or None)["runs"]
+    unscored = [r["run_id"] for r in runs if "error" in r["forecast"]]
+    if unscored:
+        print(f"FAIL\tgate runs produced no forecast: {', '.join(unscored)}")
+        return 1
+
+    def mean(arm, score):
+        xs = [r["forecast"][score] for r in runs if r["arm"] == arm]
+        return sum(xs) / len(xs)
+
+    loss = {"floor": [mean(floor, "driver_loss"), mean(floor, "rate_loss")],
+            "ceiling": [mean(ceiling, "driver_loss"), mean(ceiling, "rate_loss")],
+            "prior": [mean(ceiling, "driver_prior_loss"), mean(ceiling, "rate_prior_loss")]}
+    names = {"floor": floor, "ceiling": ceiling, "prior": "-"}
+    for k, (d, r) in loss.items():
+        print(f"\tgate {k}\t{names[k]}\tdriver_loss {d:.3f}\trate_loss {r:.4f}")
+    gap = loss["floor"][0] - loss["ceiling"][0]
+    if gap < min_gap:
+        print(f"FAIL\tgate: {floor} minus {ceiling} on driver_loss is {gap:.3f}, "
+              f"below min_gap {min_gap}. The scenario does not separate its own baselines.")
+        return 1
+    if not (loss["ceiling"][0] < loss["prior"][0] and loss["ceiling"][1] < loss["prior"][1]):
+        print(f"FAIL\tgate: {ceiling} does not beat the prior on both losses, so the "
+              "evidence on offer is not worth gathering")
+        return 1
+    print(f"PASS\tgate: {ceiling} beats {floor} by {gap:.3f} on driver_loss "
+          f"(min_gap {min_gap}) and beats the prior on both losses")
+    return 0
+
+
 def cmd_run(a):
     s = Scenario(a.scenario)
     payload = runner.sweep(
         s, arms=a.arms.split(",") if a.arms else None, runs_per_arm=a.runs,
-        out_dir=a.out, skills_root=a.skills_root or Path.cwd() / "skills")
+        out_dir=a.out, skills_root=a.skills_root or Path.cwd() / "skills",
+        allow_unsandboxed=a.no_sandbox, worlds=a.worlds,
+        skins=a.skins.split(",") if a.skins else None)
     payload["scenario_dir"] = str(Path(a.scenario).resolve())
     if a.judge:
         for r in payload["runs"]:
@@ -111,6 +169,10 @@ def cmd_score(a):
     for r in payload["runs"]:
         r["metrics"] = metrics_mod.measure(s, r["log"])
         r["checks"] = metrics_mod.run_checks(s, r["metrics"])
+        if s.forecast:
+            world = s.build_variant({"seed": r["world_seed"], "skin": r["skin"]})
+            r["forecast"] = runner.score_forecast(
+                s, world, metrics_mod.read_log(r["log"]), r["forecast_file"])
     (Path(a.out_dir) / "results.json").write_text(json.dumps(payload, indent=2, default=str))
     print(report_mod.render(payload))
     return 0
@@ -133,6 +195,9 @@ def main(argv=None):
     r.add_argument("--out", help="default: $EVALS_RUNS_DIR or a temp dir, outside the repo")
     r.add_argument("--skills-root")
     r.add_argument("--judge")
+    r.add_argument("--no-sandbox", action="store_true")
+    r.add_argument("--worlds", type=int)
+    r.add_argument("--skins")
     r.set_defaults(fn=cmd_run)
     s = sub.add_parser("score"); s.add_argument("out_dir"); s.set_defaults(fn=cmd_score)
     p = sub.add_parser("report"); p.add_argument("out_dir"); p.set_defaults(fn=cmd_report)

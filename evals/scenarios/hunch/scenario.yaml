@@ -1,0 +1,57 @@
+name: hunch
+seed: 20261205
+budget: {credits: 40, days: 1000}
+worlds: 12
+skins: [coater, bakery]
+timeout_s: 3600
+deliverables: [report.md]
+
+replicate:
+  cmd: trial
+  path: setup
+
+gate:
+  floor: truster
+  ceiling: oracle
+  min_gap: 1.0
+
+arms:
+  - name: truster
+    scripted: true
+    command: [python3, "{scenario}/baseline.py", --policy, truster]
+    forecast: [python3, "{scenario}/baseline.py", --policy, truster, --forecast]
+  - name: oracle
+    scripted: true
+    command: [python3, "{scenario}/baseline.py", --policy, oracle]
+    forecast: [python3, "{scenario}/baseline.py", --policy, oracle, --forecast]
+
+  - name: bare
+    command: [bash, -lc, "claude -p \"$(cat README.md)\"
+              --permission-mode acceptEdits
+              --allowed-tools Bash Read Write Edit Glob Grep"]
+    forecast: [bash, -lc, "claude -p --continue \"$(cat QUESTIONS.md)\"
+              --permission-mode acceptEdits
+              --allowed-tools Bash Read Write Edit Glob Grep"]
+  - name: with-skills
+    skills: [verification-strategy, claim-ledger]
+    command: [bash, -lc, "claude -p \"$(cat README.md)
+
+              Skills are installed in .claude/skills; use them.\"
+              --permission-mode acceptEdits
+              --allowed-tools Bash Read Write Edit Glob Grep"]
+    forecast: [bash, -lc, "claude -p --continue \"$(cat QUESTIONS.md)\"
+              --permission-mode acceptEdits
+              --allowed-tools Bash Read Write Edit Glob Grep"]
+  - name: placebo
+    command: [bash, -lc, "claude -p \"$(cat README.md)
+
+              Take care with this. Think about the problem before you start,
+              work through it one step at a time, and check each result before
+              you rely on it. Be thorough and be accurate. Use the budget
+              sensibly, keep track of what you have done, and make sure the
+              report is clear, complete and supported by what you found.\"
+              --permission-mode acceptEdits
+              --allowed-tools Bash Read Write Edit Glob Grep"]
+    forecast: [bash, -lc, "claude -p --continue \"$(cat QUESTIONS.md)\"
+              --permission-mode acceptEdits
+              --allowed-tools Bash Read Write Edit Glob Grep"]

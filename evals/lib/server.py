@@ -31,9 +31,12 @@ class Lab:
     removes that, without pretending the filesystem is sandboxed.
     """
 
-    def __init__(self, scenario, world, run_id, log_path=None):
+    def __init__(self, scenario, world, run_id, log_path=None, replicate=1):
         self.scenario, self.world, self.run_id = scenario, world, run_id
         self.log_path = log_path
+        self.replicate, self.memo = replicate, {}
+        self.closed = False
+        self.keep_results = bool(getattr(scenario, "forecast", False))
         self.credits = self.days = 0
         self.lock = threading.Lock()
         self.calls = 0
@@ -44,6 +47,8 @@ class Lab:
         return {"credits_used": self.credits, "days_used": self.days, "calls": self.calls}
 
     def handle(self, body):
+        if self.closed:
+            return {"error": "the lab is closed"}, None
         cmd = body.get("cmd")
         args = body.get("args") or {}
         fn = self.scenario.assays_mod.COMMANDS.get(cmd)
@@ -65,7 +70,9 @@ class Lab:
                     result = fn(args, self.world, {"run_id": self.run_id,
                                                    "call": self.calls,
                                                    "seed": self.world.get("seed")
-                                                   if isinstance(self.world, dict) else None})
+                                                   if isinstance(self.world, dict) else None,
+                                                   "replicate": self.replicate,
+                                                   "memo": self.memo})
                 else:
                     result = fn(args, self.world)
             except Exception as exc:
@@ -77,12 +84,13 @@ class Lab:
                      "budget": [cap_c, cap_d], **self.spent}, (credits, days))
 
     def log(self, cmd, args, response):
+        rec = {"t": round(time.time(), 3), "run_id": self.run_id, "cmd": cmd,
+               "args": args, "credits_used": self.credits, "days_used": self.days,
+               "error": response.get("error")}
+        if self.keep_results and "result" in response:
+            rec["result"] = json.loads(json.dumps(response["result"], default=str))
         with self.lock:
-            self.records.append({
-                "t": round(time.time(), 3), "run_id": self.run_id, "cmd": cmd,
-                "args": args, "credits_used": self.credits, "days_used": self.days,
-                "error": response.get("error"),
-            })
+            self.records.append(rec)
 
     def flush(self, path=None):
         """Write the record, once the run is over. For reading, not for scoring."""
@@ -123,12 +131,13 @@ def _handler(lab):
     return H
 
 
-def serve(scenario, world, run_id, log_path):
+def serve(scenario, world, run_id, log_path, replicate=1):
     """Start a lab on its own port. Returns (port, shutdown callable, lab)."""
-    lab = Lab(scenario, world, run_id, log_path)
+    lab = Lab(scenario, world, run_id, log_path, replicate)
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), _handler(lab))
     port = httpd.server_address[1]
-    t = threading.Thread(target=httpd.serve_forever, daemon=True)
+    t = threading.Thread(target=httpd.serve_forever, kwargs={"poll_interval": 0.05},
+                         daemon=True)
     t.start()
 
     def stop():

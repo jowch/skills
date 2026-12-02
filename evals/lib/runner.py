@@ -13,6 +13,11 @@ and something wrote rows into a third's journal. So:
   * the request log lives outside every run directory;
   * the world and the truth are never written to disk inside a run;
   * each run's lab accepts only that run, on its own port.
+
+A forecast-scored scenario adds a second phase to each run. When the agent's
+command exits the lab closes, a questionnaire the agent has not seen appears in
+its directory, the arm's `forecast` command runs, and `forecast.json` is scored
+against the truth and against what the run's own requests support.
 """
 import json
 import os
@@ -22,8 +27,10 @@ import tempfile
 import time
 from pathlib import Path
 
+from . import forecast as forecast_mod
 from . import metrics as metrics_mod
 from . import server
+from .scenario import ScenarioError
 
 LAB_SH = """#!/usr/bin/env bash
 # The lab. Usage: ./lab.sh <cmd> '<json args>'
@@ -50,9 +57,9 @@ Write your findings to {deliverables} in this directory.
 """
 
 
-def prepare(scenario, run_dir, port, skills_root=None, skills=()):
+def prepare(scenario, run_dir, port, skills_root=None, skills=(), world=None):
     run_dir.mkdir(parents=True, exist_ok=True)
-    readme = scenario.brief.rstrip() + "\n" + HOWTO.format(
+    readme = scenario.brief_for(world).rstrip() + "\n" + HOWTO.format(
         credits=scenario.budget["credits"], days=scenario.budget["days"],
         deliverables=" and ".join(f"`{d}`" for d in scenario.deliverables))
     (run_dir / "README.md").write_text(readme)
@@ -69,48 +76,124 @@ def prepare(scenario, run_dir, port, skills_root=None, skills=()):
     return readme
 
 
-def run_one(scenario, arm, run_id, out_dir, skills_root=None, world=None, env=None):
+def require_sandbox(scenario, arm, allow_unsandboxed=False):
+    """Refuse to launch an agent with a shell and nothing around it.
+
+    Without a `sandbox` prefix, isolation is a convention: the agent's cwd is
+    its own, but nothing stops a shell from walking out of it to the scenario's
+    world.py. A scripted arm is trusted because its author wrote every step.
+    """
+    if arm.get("sandbox") or arm.get("scripted") or allow_unsandboxed:
+        return
+    raise ScenarioError(
+        f"{scenario.name}: arm {arm['name']!r} has no sandbox, so the agent could "
+        "read the hidden world. Give the arm a `sandbox:` command prefix, mark it "
+        "`scripted: true` if it is a fixed script, or pass --no-sandbox "
+        "(allow_unsandboxed=True) to run it anyway.")
+
+
+def _launch(scenario, arm, key, run_dir, run_id, out, env):
+    """Run arm[key] in the run directory. Returns (returncode, "ok" | "timeout")."""
+    cmd = [str(c).format(dir=str(run_dir), readme=str(run_dir / "README.md"),
+                         run_id=run_id, scenario=str(scenario.root))
+           for c in list(arm.get("sandbox") or []) + list(arm[key])]
+    try:
+        proc = subprocess.run(
+            cmd, cwd=str(run_dir), stdout=out, stderr=subprocess.STDOUT,
+            timeout=arm.get("timeout_s") or scenario.timeout, env=env)
+        return proc.returncode, "ok"
+    except subprocess.TimeoutExpired:
+        return None, "timeout"
+
+
+def score_forecast(scenario, world, records, path):
+    """Score the forecast stored at `path` against the truth and against the
+    reference posterior for the evidence in `records` (successful requests
+    only; anything asked after the lab closed was refused, so is not among
+    them). A run without a usable forecast is reported as such, never imputed."""
+    mod = scenario.world_mod
+    forecast, problems = forecast_mod.load(path, mod.questions(world))
+    if forecast is None:
+        return {"error": "no forecast", "problems": problems}
+    served = [r for r in records if r.get("error") is None]
+    scores = forecast_mod.score(forecast, mod.truth(world),
+                                mod.reference(world, served), mod.reference(world, []))
+    return {**scores, "problems": problems}
+
+
+def run_one(scenario, arm, run_id, out_dir, skills_root=None, world=None, env=None,
+            allow_unsandboxed=False, replicate=1, variant=None):
+    """One run: launch the arm against its own lab, then score what it left.
+
+    A reused output directory is refused, because run ids repeat between sweeps
+    and the last run's forecast.json would be scored as this one's. The forecast
+    is copied beside the log, outside the run directory, so a re-score reads it
+    as it stood when the run ended. A run that never reached the lab is not
+    asked to forecast: it would put a prior-only answer into the arm's mean. A
+    truncated or failed run that did gather evidence still forecasts.
+    """
+    require_sandbox(scenario, arm, allow_unsandboxed)
     run_dir = out_dir / "work" / arm["name"] / run_id
     log_dir = out_dir / "logs"
     log_dir.mkdir(parents=True, exist_ok=True)
     log_path = log_dir / f"{run_id}.jsonl"
+    forecast_path = log_dir / f"{run_id}.forecast.json"
     world = scenario.build_world() if world is None else world
+    if run_dir.exists() and any(run_dir.iterdir()):
+        raise ScenarioError(
+            f"{run_dir} already holds a run. Results from a reused output "
+            "directory cannot be trusted; pass a new --out.")
+    forecast_path.unlink(missing_ok=True)
 
-    port, stop, lab = server.serve(scenario, world, run_id, log_path)
+    port, stop, lab = server.serve(scenario, world, run_id, log_path, replicate)
     started = time.time()
     status, returncode = "ok", None
     try:
-        prepare(scenario, run_dir, port, skills_root, arm.get("skills") or ())
-        cmd = [str(c).format(dir=str(run_dir), readme=str(run_dir / "README.md"),
-                             run_id=run_id, scenario=str(scenario.root))
-               for c in list(arm.get("sandbox") or []) + list(arm["command"])]
+        prepare(scenario, run_dir, port, skills_root, arm.get("skills") or (), world)
+        env = {**os.environ, **(env or {}), **(arm.get("env") or {}),
+               "LAB_URL": f"http://127.0.0.1:{port}"}
         with open(log_dir / f"{run_id}.agent.log", "w") as out:
-            try:
-                proc = subprocess.run(
-                    cmd, cwd=str(run_dir), stdout=out, stderr=subprocess.STDOUT,
-                    timeout=arm.get("timeout_s") or scenario.timeout,
-                    env={**os.environ, **(env or {}), **(arm.get("env") or {})})
-                returncode = proc.returncode
-                if returncode != 0:
-                    status = f"agent exited {returncode}"
-            except subprocess.TimeoutExpired:
-                status = "timeout"
+            returncode, status = _launch(scenario, arm, "command", run_dir, run_id, out, env)
+            if status == "ok" and returncode != 0:
+                status = f"agent exited {returncode}"
+            if not any(r["error"] is None for r in lab.records):
+                if status == "ok":
+                    status = "harness: the agent never reached the lab"
+            elif scenario.forecast:
+                lab.closed = True
+                (run_dir / "forecast.json").unlink(missing_ok=True)
+                (run_dir / "QUESTIONS.md").write_text(
+                    scenario.world_mod.render_questions(world))
+                (run_dir / "questions.json").write_text(
+                    json.dumps(scenario.world_mod.questions(world), indent=2))
+                if arm.get("forecast"):
+                    out.flush()
+                    code, st = _launch(scenario, arm, "forecast", run_dir, run_id, out, env)
+                    if status == "ok" and (st != "ok" or code != 0):
+                        status = "forecast timeout" if st != "ok" else f"forecast exited {code}"
+                if (run_dir / "forecast.json").exists():
+                    shutil.copyfile(run_dir / "forecast.json", forecast_path)
     finally:
         stop()
     elapsed = round(time.time() - started, 1)
 
     lab.flush(log_path)
     m = metrics_mod.measure(scenario, log_path, entries=lab.records)
-    if m["calls"] == 0 and status == "ok":
-        status = "harness: the agent never reached the lab"
     checks = metrics_mod.run_checks(scenario, m)
     missing = [d for d in scenario.deliverables if not (run_dir / d).exists()]
-    return {
+    result = {
         "run_id": run_id, "arm": arm["name"], "status": status,
         "returncode": returncode, "elapsed_s": elapsed, "dir": str(run_dir),
         "log": str(log_path), "metrics": m, "checks": checks,
         "deliverables_missing": missing,
     }
+    if scenario.forecast:
+        v = variant or {}
+        result.update(variant=v.get("id"), world_seed=v.get("seed", scenario.seed),
+                      skin=v.get("skin"), replicate=replicate,
+                      forecast_file=str(forecast_path),
+                      forecast=score_forecast(scenario, world, lab.records, forecast_path))
+    return result
 
 
 def default_out_dir(scenario):
@@ -122,21 +205,31 @@ def default_out_dir(scenario):
     return root / scenario.name / time.strftime("%Y%m%d-%H%M%S")
 
 
-def sweep(scenario, arms=None, runs_per_arm=None, out_dir=None, skills_root=None, env=None):
+def sweep(scenario, arms=None, runs_per_arm=None, out_dir=None, skills_root=None, env=None,
+          allow_unsandboxed=False, worlds=None, skins=None):
+    names = arms or [a["name"] for a in scenario.arms]
+    for name in names:
+        require_sandbox(scenario, scenario.arm(name), allow_unsandboxed)
     out_dir = Path(out_dir or default_out_dir(scenario)).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
-    names = arms or [a["name"] for a in scenario.arms]
     n = runs_per_arm or int(scenario.config.get("runs_per_arm") or 1)
-    world = scenario.build_world()
+    variants = scenario.variants(worlds, skins)
+    built = [(v, scenario.build_variant(v) if scenario.forecast else scenario.build_world())
+             for v in variants]
 
     results = []
     for name in names:
         arm = scenario.arm(name)
-        for i in range(1, n + 1):
-            run_id = f"{name}-{i}"
-            results.append(run_one(scenario, arm, run_id, out_dir,
-                                   skills_root=skills_root, world=world, env=env))
+        for v, world in built:
+            for i in range(1, n + 1):
+                run_id = f"{name}-{v['id']}-{i}" if scenario.forecast else f"{name}-{i}"
+                results.append(run_one(scenario, arm, run_id, out_dir,
+                                       skills_root=skills_root, world=world, env=env,
+                                       allow_unsandboxed=allow_unsandboxed,
+                                       replicate=i, variant=v))
     payload = {"scenario": scenario.name, "seed": scenario.seed,
                "budget": scenario.budget, "out_dir": str(out_dir), "runs": results}
+    if scenario.forecast:
+        payload["variants"] = variants
     (out_dir / "results.json").write_text(json.dumps(payload, indent=2, default=str))
     return payload

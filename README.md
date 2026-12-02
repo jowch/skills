@@ -14,15 +14,17 @@ Claude Code skills for scientific research.
 
 ## evals
 
-[`evals/`](evals/README.md) is the harness these skills were validated with: an
-agent gets a brief whose premise is wrong, a budget and a noisy hidden world,
-and what it *did* is scored from the lab's request log rather than from its
-report. A scenario is five files, so a new story is a new directory
-([`evals/SCENARIO.md`](evals/SCENARIO.md)).
+[`evals/`](evals/README.md) is a harness for testing whether these skills
+change what an agent concludes. An agent gets a confident brief that is right
+one time in three, a budget and a noisy hidden world. When it stops, it
+forecasts outcomes it has not seen, and the forecast is scored against the
+truth and against the exact posterior for the evidence that run gathered. No
+real-agent sweep has been run yet; what is tested so far is the harness and its
+two scripted baselines ([`evals/SCENARIO.md`](evals/SCENARIO.md)).
 
 ```bash
-python3 evals/runeval.py check evals/scenarios/tethra4
-python3 evals/runeval.py run   evals/scenarios/tethra4 --arms bare,with-skills --runs 2
+python3 evals/runeval.py check evals/scenarios/hunch
+python3 evals/runeval.py run   evals/scenarios/hunch --arms truster,oracle --worlds 3
 ```
 
 ## Install

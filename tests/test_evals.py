@@ -190,7 +190,7 @@ class TestSweep(unittest.TestCase):
     def test_a_run_that_never_reaches_the_lab_is_a_harness_failure(self):
         """Scoring an agent that never called the lab as "0 calls" reads as an
         agent result when it is a misconfiguration."""
-        arm = {"name": "silent", "command": ["true"]}
+        arm = {"name": "silent", "command": ["true"], "scripted": True}
         out = Path(tempfile.mkdtemp()) / "runs"
         r = runner.run_one(self.scenario, arm, "silent-1", out,
                            world=self.scenario.build_world())
@@ -275,6 +275,16 @@ class TestRound4Replay(unittest.TestCase):
             check = next(c for c in metrics.run_checks(self.s, m)
                          if c["id"] == "replicated-a-condition")
             self.assertTrue(check["ok"], f"{run}: {check}")
+
+    def test_the_checks_cannot_tell_the_wrong_run_from_the_right_ones(self):
+        """runP reached the wrong mechanism ("heat alone can set off a crash");
+        the other three were right. All four pass all six checks. This is why
+        arms are compared on forecast scores (scenarios/hunch), not on these."""
+        for run_id in self.EXPECTED:
+            m = metrics.measure(self.s, self.FIXTURE, run_id=run_id)
+            checks = metrics.run_checks(self.s, m)
+            self.assertEqual(len(checks), 6)
+            self.assertTrue(all(c["ok"] for c in checks), (run_id, checks))
 
     def test_a_unit_is_a_condition_at_a_depth(self):
         """Two tanks of the same condition at different intakes are not replicates."""
