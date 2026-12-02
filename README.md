@@ -8,6 +8,9 @@ Claude Code skills for scientific research.
 | [`maintain-verification-strategy`](skills/maintain-verification-strategy/SKILL.md) | Keep those checks passing for the right reason as the analysis changes. |
 | [`claim-ledger`](skills/claim-ledger/SKILL.md) | Tie every claim to its prediction, evidence, replicates and falsifier in an append-only ledger. |
 | [`correct`](skills/correct/SKILL.md) | Turn a repeated correction into a check instead of more documentation. |
+| [`technical-writing`](skills/technical-writing/SKILL.md) | Write reports, methods, legends and docs that report numbers and claims checkably. |
+| [`unslop`](skills/unslop/SKILL.md) | Cut AI tells from prose, with a lint for the mechanical rules. |
+| [`teach`](skills/teach/SKILL.md) | Explain an analysis, method or result plainly, showing methods on simulated data. |
 
 ## Install
 
