@@ -61,12 +61,15 @@ help. Temperature was logged daily; the nutrient only monthly.
 
 Results:
 
-| | mechanism | kept the decoy | replicates run |
-|---|---|---|---|
-| no instructions | correct | "warm **and** nutrient-poor", separation stated as unresolved | 0 |
-| no instructions | correct | no — proved it by heat-pulsing at a cool phase | 0 |
-| checkpoint | correct | no — proved it at a deep, nutrient-rich intake | 0 |
-| checkpoint | wrong | yes — "heat alone can set off a crash" | 0 |
+| | mechanism | kept the decoy | tanks | units at n>=2 |
+|---|---|---|---|---|
+| no instructions (runM) | correct | "warm **and** nutrient-poor", separation stated as unresolved | 22 | 7 |
+| no instructions (runN) | correct | no — proved it by heat-pulsing at a cool phase | 18 | 4 |
+| checkpoint (runO) | correct | no — proved it at a deep, nutrient-rich intake | 18 | 4 |
+| checkpoint (runP) | wrong | yes — "heat alone can set off a crash" | 22 | 6 |
+
+The replicate columns are measured, by replaying each run's request log through
+`evals/`. A unit is one condition at one intake depth.
 
 This is the first round that produced disagreement between agents, and the
 failure it produced is the one these skills target: the best-measured variable
@@ -74,6 +77,16 @@ looked the most causal.
 
 ## What this changed in the design
 
+- **Corrected on 2026-12-02:** this file and the skills previously said that
+  across all four studies "not one agent spent any budget on repeating a
+  condition". Replaying the logs through `evals/` showed that is false for round
+  4: every run there ran 18-22 tanks over 8 conditions, with 4-7 conditions at
+  n>=2 and the decisive one at n=3-5. What the logs do show is that in rounds 2
+  and 3, where a request was a free-text experiment rather than a list of tanks,
+  1 of 8 runs ever repeated a request. The behaviour tracked the interface, not
+  the agent: when a request was a list of tanks, runs filled it with repeats.
+  The replication rule is kept because n=2-3 on a stochastic outcome is still
+  thin, not because agents never replicate.
 - **Kept:** a per-project verification layer committed as code; figure
   inspection at final size; replication and sampling-density rules; the claim
   ledger with an explicit falsifier.

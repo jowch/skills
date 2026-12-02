@@ -12,6 +12,19 @@ Claude Code skills for scientific research.
 | [`unslop`](skills/unslop/SKILL.md) | Cut AI tells from prose, with a lint for the mechanical rules. |
 | [`teach`](skills/teach/SKILL.md) | Explain an analysis, method or result plainly, showing methods on simulated data. |
 
+## evals
+
+[`evals/`](evals/README.md) is the harness these skills were validated with: an
+agent gets a brief whose premise is wrong, a budget and a noisy hidden world,
+and what it *did* is scored from the lab's request log rather than from its
+report. A scenario is five files, so a new story is a new directory
+([`evals/SCENARIO.md`](evals/SCENARIO.md)).
+
+```bash
+python3 evals/runeval.py check evals/scenarios/tethra4
+python3 evals/runeval.py run   evals/scenarios/tethra4 --arms bare,with-skills --runs 2
+```
+
 ## Install
 
 In Claude Code, as a plugin:
@@ -41,9 +54,10 @@ npx skills add jowch/skills --skill verification-strategy
 python3 -m unittest discover -s tests -v
 ```
 
-Requires Pillow. Vector-figure tests also need `poppler-utils` and ImageMagick or
-librsvg, and skip without them. The plugin-manifest test also runs `claude plugin
-validate` when the `claude` CLI is installed.
+Requires Pillow, PyYAML and NumPy. Vector-figure tests also need
+`poppler-utils` and ImageMagick or librsvg, and skip without them. The
+plugin-manifest test also runs `claude plugin validate` when the `claude` CLI
+is installed.
 
 ## License
 
