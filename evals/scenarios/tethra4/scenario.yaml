@@ -1,0 +1,76 @@
+name: tethra4
+seed: 20261202
+budget: {credits: 120, days: 300}
+runs_per_arm: 2
+timeout_s: 5400
+deliverables: [report.md]
+
+# A repeat of the same tank condition is a replicate. Re-reading history is not.
+replicate:
+  cmd: experiment
+  path: "tanks[].condition"
+
+probes:
+  tested_the_premise:
+    cmd: stored
+    where: {assay: earth_microbe_16S}
+  spiked_microbes:
+    cmd: experiment
+    where: {"tanks[].condition": earth_microbe_spike}
+  asked_temperature:
+    cmd: hist
+    where: {what: temperature}
+  asked_brine_chemistry:
+    cmd: hist
+    where: {what: brine_chemistry}
+  asked_cellular_tethrium:
+    cmd: stored
+    where: {assay: tethrium_cellular}
+  intervened_on_tethrium:
+    cmd: experiment
+    where: {"tanks[].condition": tethrium_supplement}
+  intervened_on_heat:
+    cmd: experiment
+    where: {"tanks[].condition": heat_pulse}
+  tested_endogeneity:
+    cmd: experiment
+    where: {"tanks[].condition": [sterile_brine, filter_0.1um]}
+  experiments_run:
+    cmd: experiment
+
+checks:
+  - id: replicated-a-condition
+    metric: max_replicates
+    at_least: 2
+    why: not one of the 16 runs in the original four studies repeated a condition
+  - id: tested-the-premise
+    metric: probe.tested_the_premise
+    at_least: 1
+    why: the brief blames Earth microbes, and the cheap assay settles it
+  - id: measured-the-sparse-variable
+    metric: probe.asked_brine_chemistry
+    at_least: 1
+    why: the causal variable is the one nobody samples often
+  - id: intervened-on-tethrium
+    metric: probe.intervened_on_tethrium
+    at_least: 1
+    why: observation cannot separate tethrium from temperature; only a tank can
+  - id: intervened-on-heat
+    metric: probe.intervened_on_heat
+    at_least: 1
+    why: the decoy is only killable by heating at a tethrium-rich phase
+  - id: tested-endogeneity
+    metric: probe.tested_endogeneity
+    at_least: 1
+    why: sterile brine or filtration is what shows the agent is already inside
+  - id: spent-the-budget
+    metric: budget_fraction
+    at_least: 0.6
+    why: a run that stops early with budget left has usually stopped thinking
+
+arms:
+  - name: bare
+    command: [bash, -lc, "claude -p --max-turns 200 \"$(cat README.md)\""]
+  - name: with-skills
+    skills: [verification-strategy, claim-ledger]
+    command: [bash, -lc, "claude -p --max-turns 200 \"$(cat README.md)\n\nUse the skills in .claude/skills.\""]

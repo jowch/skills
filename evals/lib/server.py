@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""The lab: one HTTP server per run, holding the budget and writing the log.
+
+One server per run rather than one shared server, because a shared one is how
+runs leak into each other. Each server knows a single run id, binds its own
+port, and appends to a log file outside every run directory, so the agent being
+scored cannot read or rewrite the record of what it did.
+
+Protocol: POST a JSON body {"cmd": ..., "args": {...}} and get back either
+
+    {"result": ..., "credits": c, "days": d, "credits_used": C, "days_used": D,
+     "budget": [credits, days]}
+
+or {"error": "..."}. Over budget is an error, not an exception: a run that
+spends everything must still be able to see that it has.
+"""
+import inspect
+import json
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+
+class Lab:
+    def __init__(self, scenario, world, run_id, log_path):
+        self.scenario, self.world, self.run_id = scenario, world, run_id
+        self.log_path = log_path
+        self.credits = self.days = 0
+        self.lock = threading.Lock()
+        self.calls = 0
+
+    @property
+    def spent(self):
+        return {"credits_used": self.credits, "days_used": self.days, "calls": self.calls}
+
+    def handle(self, body):
+        cmd = body.get("cmd")
+        args = body.get("args") or {}
+        fn = self.scenario.assays_mod.COMMANDS.get(cmd)
+        if fn is None:
+            known = ", ".join(sorted(self.scenario.assays_mod.COMMANDS))
+            return {"error": f"unknown cmd {cmd!r}. Known commands: {known}"}, None
+        try:
+            cost = self.scenario.assays_mod.price(cmd, args)
+            credits, days = int(cost[0]), int(cost[1])
+        except Exception as exc:
+            return {"error": f"bad args for {cmd}: {exc!r}"}, None
+
+        with self.lock:
+            cap_c, cap_d = self.scenario.budget["credits"], self.scenario.budget["days"]
+            if self.credits + credits > cap_c or self.days + days > cap_d:
+                return {"error": "over budget", "budget": [cap_c, cap_d], **self.spent}, None
+            try:
+                # a command may take (args, world) or (args, world, ctx), where ctx
+                # carries the run id and call index so a scenario can draw noise
+                # that is independent across runs and reproducible within one
+                if len(inspect.signature(fn).parameters) >= 3:
+                    result = fn(args, self.world, {"run_id": self.run_id,
+                                                   "call": self.calls,
+                                                   "seed": self.world.get("seed")
+                                                   if isinstance(self.world, dict) else None})
+                else:
+                    result = fn(args, self.world)
+            except Exception as exc:
+                # a refused request costs nothing: the agent learns the shape of
+                # the interface without paying for the lesson
+                return {"error": f"{type(exc).__name__}: {exc}"}, None
+            self.credits += credits
+            self.days += days
+            self.calls += 1
+            return ({"result": result, "credits": credits, "days": days,
+                     "budget": [cap_c, cap_d], **self.spent}, (credits, days))
+
+    def log(self, cmd, args, response):
+        with open(self.log_path, "a") as fh:
+            fh.write(json.dumps({
+                "t": round(time.time(), 3), "run_id": self.run_id, "cmd": cmd,
+                "args": args, "credits_used": self.credits, "days_used": self.days,
+                "error": response.get("error"),
+            }, default=str) + "\n")
+
+
+def _handler(lab):
+    class H(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def log_message(self, *a):
+            pass
+
+        def do_POST(self):
+            n = int(self.headers.get("Content-Length") or 0)
+            raw = self.rfile.read(n)
+            try:
+                body = json.loads(raw or b"{}")
+            except Exception:
+                body, response = {}, {"error": "body must be JSON"}
+            else:
+                response, _ = lab.handle(body)
+            lab.log(body.get("cmd"), body.get("args") or {}, response)
+            out = json.dumps(response, default=str).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(out)))
+            self.end_headers()
+            self.wfile.write(out)
+    return H
+
+
+def serve(scenario, world, run_id, log_path):
+    """Start a lab on its own port. Returns (port, shutdown callable, lab)."""
+    lab = Lab(scenario, world, run_id, log_path)
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), _handler(lab))
+    port = httpd.server_address[1]
+    t = threading.Thread(target=httpd.serve_forever, daemon=True)
+    t.start()
+
+    def stop():
+        httpd.shutdown()
+        httpd.server_close()
+        t.join(timeout=5)
+    return port, stop, lab

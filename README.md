@@ -52,6 +52,22 @@ These skills exist to make those failures hard. An explicit reframing checkpoint
 and dropped: it produced both the best and the worst run, with no consistent
 benefit.
 
+## evals
+
+[`evals/`](evals/README.md) is the harness these skills were validated with: an
+agent is given a brief whose premise is wrong, a budget, a noisy hidden world
+and nobody to ask, and what it *did* is scored from the lab's request log rather
+than from its report. A scenario is five files, so a new story is a new
+directory — see [`evals/SCENARIO.md`](evals/SCENARIO.md). The round-4 world that
+produced the findings above ships as
+[`evals/scenarios/tethra4`](evals/scenarios/tethra4), and a scripted scenario
+runs the whole harness in CI without a model.
+
+```bash
+python3 evals/runeval.py check evals/scenarios/tethra4
+python3 evals/runeval.py run   evals/scenarios/tethra4 --arms bare,with-skills --runs 2
+```
+
 ## Install
 
 ```bash
@@ -69,8 +85,9 @@ known-bad case fails. A check that cannot fail proves nothing.
 python3 -m unittest discover -s tests -v
 ```
 
-Requires Pillow. `poppler-utils` (for PDF) and ImageMagick or librsvg (for SVG)
-are needed to rasterize vector figures; the related tests skip without them.
+Requires Pillow, PyYAML and NumPy. `poppler-utils` (for PDF) and ImageMagick or
+librsvg (for SVG) are needed to rasterize vector figures; the related tests skip
+without them.
 
 ## License
 
