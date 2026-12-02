@@ -226,10 +226,10 @@ def check(path):
             problems.append(
                 f"{where}\tno prediction. State what you expected before you looked, "
                 "or `post-hoc`")
-        elif pred.startswith("post-hoc") and r["status"] == "supported":
+        elif pred.startswith("post-hoc") and r["status"] != "exploratory":
             problems.append(
-                f"{where}\ta post-hoc claim cannot be 'supported' by the data that "
-                "suggested it; use 'exploratory' and name the independent test")
+                f"{where}\ta post-hoc claim is 'exploratory', not {r['status']!r}: the "
+                "data that suggested it cannot confirm it. Name the independent test")
 
         reps = r["replicates"]
         if not re.fullmatch(r"\d+", reps):
