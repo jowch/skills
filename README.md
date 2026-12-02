@@ -78,9 +78,11 @@ MIT — see [`LICENSE`](./LICENSE).
 
 ### Third-party content
 
-`skills/correct/SKILL.md` is a verbatim copy of the `correct` skill from
-[pstack](https://github.com/cursor/plugins/tree/main/pstack), used under the MIT
-License, Copyright (c) 2026 Lauren Tan. Its license is kept alongside it at
-[`skills/correct/LICENSE.pstack`](skills/correct/LICENSE.pstack). Three further
-skills here are adaptations of pstack skills; see [`NOTICE`](./NOTICE) for what
-derives from what. A test fails if an adapted skill is missing from it.
+Four skills derive from [pstack](https://github.com/cursor/plugins/tree/main/pstack)
+by Lauren Tan, used under the MIT License: `correct` verbatim, and
+`verification-strategy`, `maintain-verification-strategy` and `claim-ledger` as
+adaptations. Each of those directories carries its own copy of the upstream
+license as `LICENSE.pstack`, because a skill is installed one directory at a
+time and the notice has to travel with the files it covers.
+[`NOTICE`](./NOTICE) records what derives from what and reproduces the license
+in full. Tests fail if an adapted skill is missing either.

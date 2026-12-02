@@ -585,22 +585,46 @@ class TestSkillMetadata(unittest.TestCase):
                 self.assertIn(py.name, (py.parents[1] / "SKILL.md").read_text(),
                               f"{py.name} is not mentioned in its SKILL.md")
 
-    def test_vendored_skill_keeps_its_license(self):
-        correct = SKILLS / "correct"
-        if correct.exists():
-            self.assertTrue((correct / "LICENSE.pstack").exists(),
-                            "vendored skill must keep its upstream license")
+    PERMISSION = ("The above copyright notice and this permission notice shall be "
+                  "included in all\ncopies or substantial portions of the Software.")
+
+    def derived_skills(self):
+        return [d for d in self.skill_dirs() if "pstack" in (d / "SKILL.md").read_text()]
+
+    def test_every_skill_derived_from_pstack_carries_the_upstream_license(self):
+        """Attribution is a check, not a good intention.
+
+        A skill is installed one directory at a time, so a notice at the repo
+        root does not travel with it. MIT requires the permission notice to
+        accompany substantial portions, which means a copy in each directory.
+        """
+        derived = self.derived_skills()
+        self.assertTrue(derived, "no skill mentions pstack; this test would prove nothing")
+        for d in derived:
+            with self.subTest(skill=d.name):
+                lic = d / "LICENSE.pstack"
+                self.assertTrue(lic.exists(),
+                                f"{d.name} derives from pstack but ships no LICENSE.pstack")
+                text = lic.read_text()
+                self.assertIn("Copyright (c) 2026 Lauren Tan", text)
+                self.assertIn(self.PERMISSION, text,
+                              f"{d.name}: LICENSE.pstack is missing the permission notice")
 
     def test_every_skill_derived_from_pstack_is_listed_in_notice(self):
-        """Attribution is a check, not a good intention."""
         notice = (ROOT / "NOTICE").read_text()
-        derived = [d.name for d in self.skill_dirs()
-                   if "pstack" in (d / "SKILL.md").read_text()]
-        self.assertTrue(derived, "no skill mentions pstack; this test would prove nothing")
-        for name in derived:
-            with self.subTest(skill=name):
-                self.assertIn(name, notice,
-                              f"{name} derives from pstack but is not listed in NOTICE")
+        self.assertIn(self.PERMISSION, notice,
+                      "NOTICE must reproduce the upstream permission notice, not link to it")
+        for d in self.derived_skills():
+            with self.subTest(skill=d.name):
+                self.assertIn(d.name, notice,
+                              f"{d.name} derives from pstack but is not listed in NOTICE")
+
+    def test_top_level_license_stays_ours_and_points_at_the_notice(self):
+        lic = (ROOT / "LICENSE").read_text()
+        self.assertIn("Copyright (c) 2026 Jonathan Chen", lic)
+        self.assertNotIn("Lauren Tan", lic,
+                         "third-party text belongs in NOTICE and LICENSE.pstack, not here")
+        self.assertIn("NOTICE", lic)
 
 
 if __name__ == "__main__":
