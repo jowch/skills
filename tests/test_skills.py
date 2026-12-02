@@ -209,6 +209,12 @@ class TestClaims(unittest.TestCase):
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("post-hoc", r.stdout)
 
+    def test_post_hoc_claim_cannot_be_unreplicated(self):
+        r = run([CLAIMS, "check",
+                 self.ledger([row(predicted="post-hoc", status="unreplicated")])])
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("post-hoc", r.stdout)
+
     def test_post_hoc_claim_passes_as_exploratory(self):
         r = run([CLAIMS, "check",
                  self.ledger([row(predicted="post-hoc", status="exploratory")])])
