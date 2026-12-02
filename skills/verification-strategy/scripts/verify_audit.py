@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+"""Audit a project's verification suite. Exits non-zero when verification is incomplete.
+
+Run from the project root, or pass the directory holding the suite:
+
+    verify_audit.py [verify/]
+
+It enforces four things that prose cannot:
+
+1. Every output listed in `outputs.tsv` exists.
+2. Every output has an inspection row in `inspections.tsv` whose hash matches the
+   file as it stands now. Editing an output invalidates its inspection.
+3. Every check named in `outputs.tsv` exists, is executable, and FAILS on the
+   known-bad fixture beside it. A check that cannot fail proves nothing.
+4. Every check passes on the output it covers.
+
+File formats (tab-separated, `#` comments, header row required):
+
+  outputs.tsv      output  produced_by  reference  check
+  inspections.tsv  output  sha256       date       finding
+
+`reference` is what the output is checked against, and is free text for a human:
+a published value, an invariant, an orthogonal measurement, a simulation with
+known ground truth, or `eye` for a figure that only inspection can check.
+`check` is a path to an executable, or `-` when the reference is `eye`.
+
+A check is called as `<check> <output>` and must exit 0 on a good input and
+non-zero on a bad one. Its known-bad fixture is the file matching
+`<check's directory>/fixtures/<check stem>.bad.*`.
+"""
+import hashlib
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for block in iter(lambda: fh.read(1 << 16), b""):
+            h.update(block)
+    return h.hexdigest()[:12]
+
+
+def read_tsv(path, cols):
+    if not path.exists():
+        raise SystemExit(f"FAIL\tmissing {path}. Run the verification-strategy interview first.")
+    rows, header = [], None
+    for n, line in enumerate(path.read_text().splitlines(), 1):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        parts = [p.strip() for p in line.split("\t")]
+        if header is None:
+            header = parts
+            if header[:len(cols)] != cols:
+                raise SystemExit(f"FAIL\t{path} header is {header}, expected {cols}")
+            continue
+        if len(parts) < len(cols):
+            raise SystemExit(f"FAIL\t{path}:{n} has {len(parts)} fields, expected {len(cols)}")
+        rows.append(dict(zip(cols, parts)))
+    return rows
+
+
+def main(argv):
+    root = Path(argv[1]) if len(argv) > 1 else Path("verify")
+    if not root.is_dir():
+        raise SystemExit(f"FAIL\tno verification suite at {root}/")
+    base = root.parent
+
+    outputs = read_tsv(root / "outputs.tsv", ["output", "produced_by", "reference", "check"])
+    inspections = read_tsv(root / "inspections.tsv", ["output", "sha256", "date", "finding"])
+    seen = {}
+    for row in inspections:
+        seen.setdefault(row["output"], []).append(row)
+
+    problems = []
+    for row in outputs:
+        out = row["output"]
+        p = (base / out) if not Path(out).is_absolute() else Path(out)
+        if not p.exists():
+            problems.append(f"missing output\t{out}\tproduced_by: {row['produced_by']}")
+            continue
+        digest = sha256(p)
+
+        # 2. inspection must exist and match the current bytes
+        recs = seen.get(out, [])
+        if not recs:
+            problems.append(f"uninspected\t{out}\tno row in inspections.tsv")
+        elif not any(r["sha256"].replace("sha256:", "")[:12] == digest for r in recs):
+            problems.append(
+                f"stale inspection\t{out}\tfile is sha256:{digest}, "
+                f"inspected {', '.join(r['sha256'] for r in recs)}")
+        elif not any(r["finding"].strip() for r in recs):
+            problems.append(f"empty finding\t{out}\tan inspection with no finding is not one")
+
+        # 3 and 4. the check must exist, fail on the bad fixture, and pass on the output
+        check = row["check"]
+        if check in ("-", ""):
+            if row["reference"].strip().lower() != "eye":
+                problems.append(f"no check\t{out}\treference '{row['reference']}' needs a check")
+            continue
+        cp = (base / check) if not Path(check).is_absolute() else Path(check)
+        if not cp.exists():
+            problems.append(f"missing check\t{out}\t{check}")
+            continue
+        if not os.access(cp, os.X_OK):
+            problems.append(f"check not executable\t{check}\tchmod +x it")
+            continue
+        fixtures = sorted((cp.parent / "fixtures").glob(cp.stem + ".bad.*"))
+        if not fixtures:
+            problems.append(
+                f"no known-bad fixture\t{check}\texpected "
+                f"{cp.parent / 'fixtures' / (cp.stem + '.bad.*')}")
+        else:
+            bad = fixtures[0]
+            r = subprocess.run([str(cp), str(bad)], capture_output=True, text=True)
+            if r.returncode == 0:
+                problems.append(f"check cannot fail\t{check}\tpassed its known-bad {bad.name}")
+        r = subprocess.run([str(cp), str(p)], capture_output=True, text=True)
+        if r.returncode != 0:
+            tail = (r.stdout + r.stderr).strip().splitlines()
+            problems.append(f"check failed\t{out}\t{check}: {tail[-1] if tail else 'exit %d' % r.returncode}")
+
+    extra = set(seen) - {r["output"] for r in outputs}
+    for out in sorted(extra):
+        problems.append(f"inspected but unmapped\t{out}\tadd it to outputs.tsv or delete the row")
+
+    print(f"{len(outputs)} outputs, {len(inspections)} inspections, {len(problems)} problems")
+    for line in problems:
+        print("FAIL\t" + line)
+    if not problems:
+        print("PASS\tevery output is checked against a reference and inspected at its current hash")
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
