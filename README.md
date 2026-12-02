@@ -9,6 +9,9 @@ the work, because prose goes stale and nothing fails when prose is wrong.
 | [`maintain-verification-strategy`](skills/maintain-verification-strategy/SKILL.md) | Keep that suite honest as the analysis changes: index hygiene, the doctor, a per-output source review, a regenerate-and-inspect pass, and triage of map drift versus a real regression. |
 | [`claim-ledger`](skills/claim-ledger/SKILL.md) | Tie every claim to the prediction made before the data was seen, its evidence, sample size, replicate count and falsifier, in an append-only ledger. Refuses a causal claim that rests on one replicate or names no measured rivals. |
 | [`correct`](skills/correct/SKILL.md) | Turn a repeated correction into a check instead of another line of documentation. Vendored from [pstack](https://github.com/cursor/plugins/tree/main/pstack). |
+| [`technical-writing`](skills/technical-writing/SKILL.md) | Writing standard for reports, methods, results, legends and docs, including how to report numbers and match claims to evidence. |
+| [`unslop`](skills/unslop/SKILL.md) | Cut AI tells from prose, with a lint that gates the mechanical rules. |
+| [`teach`](skills/teach/SKILL.md) | Explain an analysis, method or result plainly, showing methods on simulated data where the truth is known. |
 
 ## Lineage
 

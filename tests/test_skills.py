@@ -22,6 +22,7 @@ SKILLS = ROOT / "skills"
 AUDIT = SKILLS / "verification-strategy" / "scripts" / "verify_audit.py"
 SHEET = SKILLS / "verification-strategy" / "scripts" / "figure_sheet.py"
 CLAIMS = SKILLS / "claim-ledger" / "scripts" / "claims.py"
+UNSLOP = SKILLS / "unslop" / "scripts" / "unslop.py"
 
 COLS = ["id", "claim", "kind", "predicted", "evidence", "n", "replicates",
         "rivals", "falsifier", "status", "supersedes"]
@@ -555,6 +556,80 @@ class TestFigureSheet(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertTrue(out.exists())
         self.assertIn("300dpi", r.stdout)
+
+
+class TestUnslop(unittest.TestCase):
+    """Each linted rule fires on slop and stays quiet on the legitimate look-alike."""
+
+    def lint(self, text):
+        return run([UNSLOP, "-"], input=text)
+
+    def rules(self, text):
+        return sorted({int(m) for m in re.findall(r": rule (\d+):", self.lint(text).stdout)})
+
+    def test_clean_text_passes(self):
+        r = self.lint("Treated wells grew 2.1-fold more (95% CI 1.6 to 2.8, n = 6 donors).\n")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertEqual(r.stdout, "")
+
+    def test_each_rule_fires(self):
+        cases = {
+            7: "This result is crucial.",
+            8: "Donor 3 serves as the control.",
+            9: "It is not just faster, but also cheaper.",
+            13: "The drug works \u2014 in mice.",
+            18: "Done \U0001F389",
+            19: "The \u201ccontrol\u201d arm.",
+            20: "Let me know if you want more.",
+            22: "Great question. The answer is no.",
+            23: "We filtered cells in order to remove doublets.",
+            24: "This may possibly explain the shift.",
+            31: "We utilized a mixed model.",
+            34: "Expression was significantly higher.",
+        }
+        for rule, text in cases.items():
+            with self.subTest(rule=rule):
+                r = self.lint(text + "\n")
+                self.assertEqual(r.returncode, 1, f"rule {rule} did not fire on {text!r}")
+                self.assertIn(rule, self.rules(text + "\n"))
+
+    def test_scientific_look_alikes_pass(self):
+        for text in [
+            "Doses of 10\u201320 uM follow Michaelis\u2013Menten kinetics.",
+            "The enzyme binds its substrate on the cell surface.",
+            "A viral vector delivered the scaffold protein.",
+            "High-leverage points were removed.",
+            "Expression was significantly higher (Wilcoxon, p = 0.003).",
+            "Expression was significantly higher (FDR < 0.05).",
+            "Cells may cycle faster.",
+            "- a list item\n* another",
+        ]:
+            with self.subTest(text=text):
+                r = self.lint(text + "\n")
+                self.assertEqual(r.returncode, 0, r.stdout)
+
+    def test_code_math_and_urls_are_skipped(self):
+        text = ("Run `utilize --crucial`.\n"
+                "The bound is $a - b$.\n"
+                "See https://example.org/in-order-to.\n"
+                "```\nIt is crucial \u2014 in order to.\n```\n")
+        r = self.lint(text)
+        self.assertEqual(r.returncode, 0, r.stdout)
+
+    def test_finding_names_file_line_and_rule(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "report.md"
+            f.write_text("Fine line.\nWe utilized it.\n")
+            r = run([UNSLOP, f])
+            self.assertEqual(r.returncode, 1)
+            self.assertIn(f"{f}:2:4: rule 31:", r.stdout)
+
+    def test_missing_file_is_a_usage_error(self):
+        r = run([UNSLOP, "/nonexistent/report.md"])
+        self.assertEqual(r.returncode, 2)
+
+    def test_no_arguments_is_a_usage_error(self):
+        self.assertEqual(run([UNSLOP]).returncode, 2)
 
 
 class TestSkillMetadata(unittest.TestCase):
