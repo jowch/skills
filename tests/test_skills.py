@@ -587,18 +587,19 @@ class TestUnslop(unittest.TestCase):
             31: "We utilized a mixed model.",
             34: "Expression was significantly higher.",
         }
-        uppercase_and_base_forms = {
-            24: "Perhaps this may explain it.",
-            31: "We leverage the existing atlas.",
-            7: "We foster growth.",
-            34: "Expression was significantly\nhigher than baseline.",
-        }
+        uppercase_and_base_forms = [
+            (24, "Perhaps this may explain it."),
+            (31, "We leverage the existing atlas."),
+            (7, "We foster growth."),
+            (34, "Expression was significantly\nhigher than baseline."),
+            (34, "## Significant genes\nWe tested 200 genes (Wilcoxon, p < 0.05)."),
+        ]
         for rule, text in cases.items():
             with self.subTest(rule=rule):
                 r = self.lint(text + "\n")
                 self.assertEqual(r.returncode, 1, f"rule {rule} did not fire on {text!r}")
                 self.assertIn(rule, self.rules(text + "\n"))
-        for rule, text in uppercase_and_base_forms.items():
+        for rule, text in uppercase_and_base_forms:
             with self.subTest(rule=rule, text=text):
                 self.assertIn(rule, self.rules(text + "\n"))
 
@@ -620,6 +621,8 @@ class TestUnslop(unittest.TestCase):
             "ΔCt = Ct(target) - Ct(reference)",
             "Females (♀) and males (♂) passed QC ✓.",
             "The 12 features were selected by variance.",
+            "- Batch may explain the shift\n- Donor age might matter too",
+            "| IL6 | may rise |\n| TNF | might fall |",
         ]:
             with self.subTest(text=text):
                 r = self.lint(text + "\n")

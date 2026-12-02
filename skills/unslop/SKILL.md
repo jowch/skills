@@ -11,7 +11,7 @@ Edit text to remove AI patterns. Run the lint first, fix what it finds, then rea
 python3 scripts/unslop.py report.md        # or: ... | python3 scripts/unslop.py -
 ```
 
-It exits non-zero on any finding, so it can gate a commit. It reads a paragraph at a time and skips code, math, URLs and HTML comments. Wrap text that quotes slop on purpose, such as a style guide, in `<!-- unslop: off -->` and `<!-- unslop: on -->`. Rules marked *(lint)* are checked in full. Rules marked *(lint, partial)* are checked for the forms named, and you check the rest. It does not check landscape, enhance, substrate, vector, surface or scaffold, because a regex can't tell the term from the metaphor. Check those by eye.
+It exits non-zero on any finding, so it can gate a commit. It reads a paragraph at a time, treating each list item, table row and heading as its own, and skips code, math, URLs and HTML comments. Wrap text that quotes slop on purpose, such as a style guide, in `<!-- unslop: off -->` and `<!-- unslop: on -->`. Rules marked *(lint)* are checked in full. Rules marked *(lint, partial)* are checked for the forms named, and you check the rest. It does not check landscape, enhance, substrate, vector, surface or scaffold, because a regex can't tell the term from the metaphor. Check those by eye.
 
 Rule numbers are stable ids that other skills cite. A removed rule leaves a gap.
 
@@ -41,7 +41,7 @@ Rule numbers are stable ids that other skills cite. A removed rule leaves a gap.
 28. One idea per sentence. Split a sentence the reader has to reread.
 29. Active voice. Name the actor unless it is unknown or doesn't matter.
 30. Cut adverbs or use a stronger verb. Give the number.
-31. *(lint, partial)* Use the plain word: "use", not "utilize" or "leverage". The lint flags "leverage" as a verb before an object. Leverage as the regression term is fine.
+31. *(lint, partial)* Use the plain word: "use", not "utilize" or "leverage". The lint flags "leverage" before a determiner such as the, our or existing. Leverage as the regression term is fine.
 32. No metaphor, aphorism, personified code, or figurative verb where a literal phrase exists.
 33. Write whole sentences with their articles and verbs. Spell out arrows and abbreviations.
 34. *(lint)* "Significant" means a statistical test passed. Name the test or give p or q in the same sentence, or say "large" and give the effect size. "Significant figures" is fine.

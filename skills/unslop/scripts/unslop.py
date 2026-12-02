@@ -52,6 +52,8 @@ STATISTIC = re.compile(r"\b[pq]\s*[<=>≤]|\b[pq][- ]?values?\b|\bFDR\b|\bp[- ]?
 SENTENCE = re.compile(r"\S.*?(?:[.!?]+(?=\s|$)|$)")
 MASK = re.compile(r"`[^`]*`|\$(?!\d)[^$]+\$|https?://\S+|<!--.*?-->", re.S)
 FENCE = re.compile(r"^\s*(?:```|~~~)")
+ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s")       # starts a new paragraph
+SINGLE = re.compile(r"^\s*(?:\||#)")                 # table row or heading: its own paragraph
 OFF, ON = re.compile(r"<!--\s*unslop:\s*off\s*-->"), re.compile(r"<!--\s*unslop:\s*on\s*-->")
 
 
@@ -82,9 +84,13 @@ def paragraphs(lines):
         if in_fence or off or not line.strip():
             yield from flush()
             continue
+        if ITEM.match(line) or SINGLE.match(line):
+            yield from flush()
         pos = sum(len(b) + 1 for b in buf)
         starts.append((pos, no))
         buf.append(line)
+        if SINGLE.match(line):
+            yield from flush()
     yield from flush()
 
 
