@@ -52,9 +52,12 @@ runs_per_arm: 2
 timeout_s: 5400
 deliverables: [report.md]   # a run that writes none is reported as such
 
-replicate:                  # what counts as the same condition, run again
+replicate:                  # what counts as the same unit, run again
   cmd: experiment
-  path: "tanks[].condition" # `[]` fans out over a list; quote keys containing it
+  item: "tanks[]"           # one element of this list is one unit
+  keys: [condition, depth_m]  # its identity: same condition, different depth,
+                              # different unit. (`path: "tanks[].x"` is the
+                              # simpler form when one scalar identifies a unit.)
 
 probes:                     # named patterns, counted from the log
   tested_the_premise: {cmd: stored, where: {assay: earth_microbe_16S}}
@@ -80,12 +83,42 @@ arms:
 An arm is any command: that is how the scripted stand-in
 (`scenarios/smoke/fake_agent.py`) and a real agent run through the same
 infrastructure. `{dir}`, `{scenario}`, `{readme}` and `{run_id}` are substituted
-into each argument. The command runs with the run directory as its cwd.
+into each argument. The command runs with the run directory as its cwd. An
+optional `sandbox:` list is prepended to the command — use it when the
+comparison has to hold, because nothing else stops a shell from leaving its
+directory.
+
+Two things a real arm gets wrong on the first try, both found by running one:
+
+- Headless Claude Code denies Bash and Write unless told otherwise, so the agent
+  never reaches `./lab.sh`. Pass `--permission-mode` and `--allowed-tools`.
+- `--allowed-tools` is variadic, so a prompt placed after it is swallowed as a
+  tool name. Put the prompt first. The error reads "was read as a value of
+  --allowed-tools, not as a prompt".
+
+A run that never reaches the lab is reported as `harness: the agent never
+reached the lab`, not scored as an agent that did nothing.
 
 Write checks for process, not for conclusions. A check says "this run never
 repeated a condition" or "this run never tested the premise". Whether the
 conclusion was right is what `truth.yaml` and `--judge` are for, and that answer
 is softer — keep the two apart.
+
+Two traps in writing checks:
+
+- **A check that encodes your own solution path** ("did it run condition X")
+  measures agreement with the author, not quality. It is defensible where X is
+  the only thing that can separate two explanations — `intervened-on-tethrium`
+  in `tethra4` is that — and indefensible as a general habit. Prefer checks that
+  would survive a different correct route: did it repeat anything, did it test
+  the premise, did it measure the sparse variable.
+- **A check that rewards spending.** "Used 60% of the budget" fails a run that
+  settles the question cheaply and stops. Report budget as a metric; do not
+  check it.
+
+Every check carries a `why`, and the `why` has to be true. One of these shipped
+with a justification that replaying the real logs disproved; see
+`evals/README.md`.
 
 ## world.py
 
@@ -96,6 +129,11 @@ def digest(world):    # optional; used to prove determinism. Hash the arrays.
 
 Draw everything from one seeded generator. If the world holds NumPy arrays,
 write `digest` yourself — the fallback stringifies and will miss a change.
+
+**Never seed from `hash()`.** Python salts string hashing per process, so a seed
+derived from it hands two sweeps different data. Use `hashlib`; both shipped
+scenarios carry a four-line `stable_seed`, and a test runs the lab under two
+`PYTHONHASHSEED` values in subprocesses and compares.
 
 ## assays.py
 
@@ -117,6 +155,12 @@ reported, so a run can see that it has spent everything.
 
 Price so that the thing worth measuring costs something. Replication is only
 informative when a repeat competes with a new condition for the same budget.
+
+And make a repeat an independent measurement: if a trial's noise is seeded by
+its arguments, repeating it returns the same number and replication is
+impossible, while the scenario's own check still rewards it. The smoke scenario
+shipped that bug, and a single real agent run found it — the agent deepened a
+well, saw no gain, and correctly reported that the cause was not established.
 
 ## truth.yaml
 

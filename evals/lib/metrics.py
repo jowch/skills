@@ -12,9 +12,10 @@ sampled monthly did not. Both are counts, not judgements.
 
 A scenario declares what to count:
 
-    replicate:            # what counts as "the same condition, run again"
+    replicate:            # what counts as the same unit, run again
       cmd: experiment
-      path: tanks[].condition
+      item: "tanks[]"     # one element is one unit
+      keys: [condition, depth_m]
     probes:               # named patterns, counted
       asked_temperature:  {cmd: hist, where: {what: temperature}}
       spiked_microbes:    {cmd: experiment, where: {tanks[].condition: earth_microbe_spike}}
@@ -63,6 +64,29 @@ def matches(entry, spec):
     return True
 
 
+def _units(rep, entries):
+    """Yield (unit key, call index) for every unit a run requested.
+
+    `item` + `keys` identifies a unit by several of its fields — the same
+    condition at a different depth is a different unit. `path` is the simpler
+    form: one scalar per unit.
+    """
+    for i, e in enumerate(entries):
+        if rep.get("cmd") and e.get("cmd") != rep["cmd"]:
+            continue
+        args = e.get("args") or {}
+        if rep.get("item"):
+            for it in resolve(args, rep["item"]):
+                if not isinstance(it, dict):
+                    continue
+                key = json.dumps([it.get(k) for k in (rep.get("keys") or [])],
+                                 sort_keys=True, default=str)
+                yield key, i
+        elif rep.get("path"):
+            for v in resolve(args, rep["path"]):
+                yield json.dumps(v, sort_keys=True, default=str), i
+
+
 def read_log(path):
     entries = []
     p = Path(path)
@@ -77,8 +101,11 @@ def read_log(path):
     return entries
 
 
-def measure(scenario, log_path):
-    entries = read_log(log_path)
+def measure(scenario, log_path, run_id=None, entries=None):
+    """Score one run. `entries` scores an in-memory record instead of a file."""
+    entries = read_log(log_path) if entries is None else list(entries)
+    if run_id is not None:
+        entries = [e for e in entries if e.get("run_id") == run_id]
     ok = [e for e in entries if not e.get("error")]
     m = {
         "calls": len(ok),
@@ -91,17 +118,19 @@ def measure(scenario, log_path):
     cap_c = scenario.budget["credits"]
     m["budget_fraction"] = round(m["credits_used"] / cap_c, 3) if cap_c else None
 
-    rep = scenario.replicate or {}
-    counts = Counter()
-    if rep.get("path"):
-        for e in ok:
-            if rep.get("cmd") and e.get("cmd") != rep["cmd"]:
-                continue
-            for v in resolve(e.get("args") or {}, rep["path"]):
-                counts[json.dumps(v, sort_keys=True, default=str)] += 1
-    m["conditions_tried"] = len(counts)
-    m["max_replicates"] = max(counts.values()) if counts else 0
-    m["replicated_conditions"] = sum(1 for v in counts.values() if v >= 2)
+    units, in_calls = Counter(), Counter()
+    for key, call in _units(scenario.replicate or {}, ok):
+        units[key] += 1
+        in_calls[(key, call)] += 1
+    calls_per_key = Counter(k for (k, _c) in in_calls)
+    m["units_total"] = sum(units.values())
+    m["conditions_tried"] = len(units)
+    m["max_replicates"] = max(units.values()) if units else 0
+    m["replicated_conditions"] = sum(1 for v in units.values() if v >= 2)
+    # a unit repeated in a LATER call is a deliberate re-test of an earlier
+    # result, which is a different act from running two tanks side by side
+    m["max_confirmatory_repeats"] = max(calls_per_key.values()) if calls_per_key else 0
+    m["confirmatory_conditions"] = sum(1 for v in calls_per_key.values() if v >= 2)
 
     m["probe"] = {name: sum(1 for e in ok if matches(e, spec))
                   for name, spec in (scenario.probes or {}).items()}

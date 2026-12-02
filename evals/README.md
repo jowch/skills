@@ -10,21 +10,23 @@ The infrastructure is fixed; a new story is five files in a new directory.
 python3 evals/runeval.py check  evals/scenarios/smoke          # validate, prove determinism
 python3 evals/runeval.py run    evals/scenarios/smoke          # run every arm, score, report
 python3 evals/runeval.py run    evals/scenarios/tethra4 --arms bare,with-skills --runs 2
-python3 evals/runeval.py score  runs/tethra4                   # re-score from the logs
+python3 evals/runeval.py score  "$OUT_DIR"                     # re-score from the logs
 ```
 
 Needs PyYAML. `tethra4` needs NumPy. The smoke scenario needs neither beyond
-PyYAML, and runs without a model, which is how the harness is tested in CI.
+PyYAML, and its scripted arms run without a model, which is how the harness is
+tested in CI. Both scenarios also declare real `claude -p` arms; the tests name
+the scripted arms explicitly so a test run never spends tokens.
 
 ## What it gives you
 
 ```
-runs/<scenario>/
-  results.json          every run's metrics and checks
-  report.md             the two tables below
-  logs/<run>.jsonl      the request log: the record the agent cannot edit
-  logs/<run>.agent.log  the agent's own stdout
-  <arm>/<run>/          the run's directory: brief, lab.sh, its deliverables
+$EVALS_RUNS_DIR/<scenario>/<timestamp>/      (default: a temp dir, not the repo)
+  results.json             every run's metrics and checks, scored from memory
+  report.md                the two tables below
+  logs/<run>.jsonl         the request record, written after the run ends
+  logs/<run>.agent.log     the agent's own stdout
+  work/<arm>/<run>/        the run's directory: brief, lab.sh, its deliverables
 ```
 
 The report has two tables, and keeping them apart is the point.
@@ -42,22 +44,60 @@ against the hidden facts using a model, and is labelled as model-scored. It
 never sees the request log, so a judgement about process cannot leak into a
 judgement about findings.
 
-## Why it is built this way
+## What is enforced, and what is only convention
 
-Four earlier studies produced the findings these skills encode, and three
-mistakes worth not repeating:
+Enforced:
 
-- **Runs shared a filesystem.** One run read another's command line; something
-  wrote rows into a third's journal. Now each run has its own directory, its own
-  lab on its own port, and no path to any other run.
-- **The answer key sat where an agent could find it.** Now the world and the
-  truth are loaded in the runner's process and never written inside a run.
-- **Scoring happened in my head after reading reports.** Now the log is scored
-  by code, and the report either carries the number or it does not.
+- **The score comes from the lab's memory,** not from a file. The log is written
+  after the agent exits, so nothing the agent can edit is ever scored. A test
+  proves it: one scenario arm hunts the output tree for `*.jsonl` and rewrites
+  every one it finds, and the scores are unchanged.
+- **The answer key is never on disk inside a run.** The world and the truth are
+  loaded in the runner's process. A test asserts no `world.py`, `truth.yaml`,
+  `assays.py` or `scenario.yaml` appears in a run directory.
+- **The budget**, per run, server-side, including refusals.
+- **Asking for the same historical record twice returns the same record.**
+  Re-reading an observation is not a replicate, so the harness does not let it
+  look like one. Experiments do draw fresh noise per call, so a repeat is a real
+  repeat.
 
-One more rule that falls out of the design: asking for the same historical
-record twice returns the same record. Re-reading an observation is not a
-replicate, and the harness must not let it look like one.
+Convention only:
+
+- **Filesystem isolation.** Each run has its own directory and its own lab on
+  its own port, and output goes outside the repository by default
+  (`$EVALS_RUNS_DIR`, else a temp directory). But an agent with a shell can walk
+  out of its cwd: it can read an earlier run's report, and it can rewrite the
+  logs already written for earlier runs (which breaks a later `runeval score`,
+  not the recorded result). For a comparison that has to hold, give each arm a
+  `sandbox` prefix — bwrap, a container, a separate user — which the runner
+  prepends to the command. Nothing here sandboxes by default, and the earlier
+  version of this file claimed more than it enforced.
+
+The three mistakes this replaces, from the hand-run studies: runs shared a
+filesystem and one read another's command line; the world's source sat where an
+agent could find it; and scoring happened by reading reports afterwards.
+
+## What the four prior studies actually did
+
+The framework was pointed at its own back-story, which is the only honest way to
+check that a metric measures what its name says. Replaying the archived request
+logs:
+
+| round | interface | runs that ever repeated a request |
+|---|---|---|
+| 2 | a menu of assays, free parameters | 1 of 4 |
+| 3 | free-text experiment requests | 0 of 4 |
+| 4 | a request is a list of tanks | 4 of 4, with 4-7 conditions at n>=2 |
+
+The first version of this repo asserted in prose that no run in any study ever
+repeated a condition. That is false for round 4, and the framework is what
+caught it: `tests/test_evals.py` now replays round 4's log and asserts the
+measured numbers, so the claim cannot go stale again. `docs/EVIDENCE.md` carries
+the correction.
+
+What survives is narrower and more useful: how much a run replicates tracks the
+*interface*. Where a request was a list of tanks, every run filled it with
+repeats; where a request was a paragraph, almost none did.
 
 ## Writing a scenario
 

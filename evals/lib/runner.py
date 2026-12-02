@@ -18,6 +18,7 @@ import json
 import os
 import shutil
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 
@@ -69,7 +70,7 @@ def prepare(scenario, run_dir, port, skills_root=None, skills=()):
 
 
 def run_one(scenario, arm, run_id, out_dir, skills_root=None, world=None, env=None):
-    run_dir = out_dir / arm["name"] / run_id
+    run_dir = out_dir / "work" / arm["name"] / run_id
     log_dir = out_dir / "logs"
     log_dir.mkdir(parents=True, exist_ok=True)
     log_path = log_dir / f"{run_id}.jsonl"
@@ -80,9 +81,13 @@ def run_one(scenario, arm, run_id, out_dir, skills_root=None, world=None, env=No
     status, returncode = "ok", None
     try:
         prepare(scenario, run_dir, port, skills_root, arm.get("skills") or ())
+        # `sandbox` is a command prefix, so an author who needs real isolation
+        # can wrap the agent (bwrap, a container, a separate user). Without one,
+        # isolation is a convention: the agent's own cwd is its own, but nothing
+        # stops a shell from walking out of it.
         cmd = [str(c).format(dir=str(run_dir), readme=str(run_dir / "README.md"),
                              run_id=run_id, scenario=str(scenario.root))
-               for c in arm["command"]]
+               for c in list(arm.get("sandbox") or []) + list(arm["command"])]
         with open(log_dir / f"{run_id}.agent.log", "w") as out:
             try:
                 proc = subprocess.run(
@@ -98,7 +103,13 @@ def run_one(scenario, arm, run_id, out_dir, skills_root=None, world=None, env=No
         stop()
     elapsed = round(time.time() - started, 1)
 
-    m = metrics_mod.measure(scenario, log_path)
+    # Written for reading afterwards. The score comes from memory, because an
+    # agent that can run a shell can reach this file; marking it read-only would
+    # not stop it (the runs often run as root) and would only look like a defence.
+    lab.flush(log_path)
+    m = metrics_mod.measure(scenario, log_path, entries=lab.records)
+    if m["calls"] == 0 and status == "ok":
+        status = "harness: the agent never reached the lab"
     checks = metrics_mod.run_checks(scenario, m)
     missing = [d for d in scenario.deliverables if not (run_dir / d).exists()]
     return {
@@ -109,8 +120,17 @@ def run_one(scenario, arm, run_id, out_dir, skills_root=None, world=None, env=No
     }
 
 
+def default_out_dir(scenario):
+    """Outside the repository, so a stray `rm -rf` or a wandering agent in a run
+    directory cannot touch the checkout, and so results are not accidentally
+    committed."""
+    root = Path(os.environ.get("EVALS_RUNS_DIR") or
+                Path(tempfile.gettempdir()) / "evals-runs")
+    return root / scenario.name / time.strftime("%Y%m%d-%H%M%S")
+
+
 def sweep(scenario, arms=None, runs_per_arm=None, out_dir=None, skills_root=None, env=None):
-    out_dir = Path(out_dir or f"runs/{scenario.name}").resolve()
+    out_dir = Path(out_dir or default_out_dir(scenario)).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
     names = arms or [a["name"] for a in scenario.arms]
     n = runs_per_arm or int(scenario.config.get("runs_per_arm") or 1)
@@ -124,6 +144,6 @@ def sweep(scenario, arms=None, runs_per_arm=None, out_dir=None, skills_root=None
             results.append(run_one(scenario, arm, run_id, out_dir,
                                    skills_root=skills_root, world=world, env=env))
     payload = {"scenario": scenario.name, "seed": scenario.seed,
-               "budget": scenario.budget, "runs": results}
+               "budget": scenario.budget, "out_dir": str(out_dir), "runs": results}
     (out_dir / "results.json").write_text(json.dumps(payload, indent=2, default=str))
     return payload

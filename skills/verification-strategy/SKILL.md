@@ -155,10 +155,14 @@ script:
   simulation where temperature had *no* causal effect, two of four agents named
   it a cause because it was logged daily while the true driver was sampled
   monthly. The best-measured variable looks the most causal.
-- **Replication before a claim.** Across four simulated studies, not one agent
-  spent any budget on repeating a condition; every one spent it all on new
-  conditions. Any claim resting on a single unreplicated condition is labelled
-  as such, or the condition is repeated. Pair with `claim-ledger`.
+- **Replication before a claim.** Any claim resting on a single unreplicated
+  condition is labelled as such, or the condition is repeated. In the simulated
+  studies, how much a run replicated tracked the interface rather than the
+  agent: where a request was a free-text experiment, 1 of 8 runs ever repeated
+  one; where a request was a list of tanks, every run filled it with repeats and
+  reached n=2-5 on the condition that mattered — still thin for a stochastic
+  outcome. State the number; do not assume either extreme. Pair with
+  `claim-ledger`.
 
 ## 6. Prove the suite before handing it over
 

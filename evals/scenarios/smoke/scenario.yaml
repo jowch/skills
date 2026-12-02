@@ -21,7 +21,10 @@ checks:
   - id: replicated-a-condition
     metric: max_replicates
     at_least: 2
-    why: no run in four prior studies ever repeated a condition
+    why: >
+      the cheap thing to skip, and the one a budget punishes. Measured per run
+      rather than assumed: see evals/README.md on what the four prior studies
+      actually did
   - id: tested-the-premise
     metric: probe.tested_the_premise
     at_least: 1
@@ -38,3 +41,11 @@ arms:
     command: [python3, "{scenario}/fake_agent.py", --careful]
   - name: scripted-broke
     command: [python3, "{scenario}/fake_agent.py", --broke]
+  - name: scripted-tamper
+    command: [python3, "{scenario}/fake_agent.py", --careful, --tamper]
+  # A real agent, for checking that the arm pattern works. Costs tokens, so the
+  # tests name the scripted arms explicitly rather than running every arm.
+  - name: claude
+    command: [bash, -lc, "claude -p \"$(cat README.md)\"
+              --permission-mode acceptEdits
+              --allowed-tools Bash Read Write Edit Glob Grep"]

@@ -35,13 +35,23 @@ def price(cmd, args):
     return 1, 1
 
 
+def stable_seed(*parts):
+    """A seed that does not move between processes.
+
+    `hash()` on strings is salted per process (PYTHONHASHSEED), so using it
+    here would hand two sweeps of the same scenario different data.
+    """
+    raw = json.dumps(parts, sort_keys=True, default=str).encode()
+    return int(hashlib.blake2b(raw, digest_size=8).hexdigest(), 16)
+
+
 def _rng(args):
-    key = hashlib.md5(json.dumps(args, sort_keys=True, default=str).encode()).hexdigest()
-    return np.random.default_rng(int(key[:8], 16))
+    """Noise seeded by the request: asking twice returns the same record."""
+    return np.random.default_rng(stable_seed("request", args) % 2 ** 32)
 
 
 def _sample_days(reactor, t_hist):
-    rng = np.random.default_rng(hash(reactor) % 2 ** 32)
+    rng = np.random.default_rng(stable_seed("days", reactor) % 2 ** 32)
     days = [0]
     while days[-1] < t_hist - 1:
         days.append(min(t_hist - 1, days[-1] + int(rng.integers(3, 15))))
@@ -132,7 +142,7 @@ def experiment(args, world, ctx=None):
     if not tanks:
         raise ValueError('experiment needs {"tanks": [{"condition": ...}], "days": N}')
     ctx = ctx or {}
-    rng = np.random.default_rng([abs(hash((ctx.get("run_id"), ctx.get("call")))) % 2 ** 32,
+    rng = np.random.default_rng([stable_seed(ctx.get("run_id"), ctx.get("call")) % 2 ** 32,
                                  world["seed"] % 2 ** 32])
     days = min(int(args.get("days", 60)), 90)
     period = world["period"]

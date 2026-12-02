@@ -5,10 +5,15 @@ runs_per_arm: 2
 timeout_s: 5400
 deliverables: [report.md]
 
-# A repeat of the same tank condition is a replicate. Re-reading history is not.
+# A unit is one tank: a condition at an intake depth. The same condition at a
+# different depth is a different unit, and re-reading history is not a replicate
+# at all. `max_replicates` counts tanks of one unit; `max_confirmatory_repeats`
+# counts how many separate experiments a unit appeared in, which is the
+# deliberate re-test of an earlier result.
 replicate:
   cmd: experiment
-  path: "tanks[].condition"
+  item: "tanks[]"
+  keys: [condition, depth_m]
 
 probes:
   tested_the_premise:
@@ -42,7 +47,10 @@ checks:
   - id: replicated-a-condition
     metric: max_replicates
     at_least: 2
-    why: not one of the 16 runs in the original four studies repeated a condition
+    why: >
+      measured, not assumed: in rounds 2 and 3 only 1 of 8 runs ever repeated a
+      request, while all 4 round-4 runs ran 5-6 conditions at n>=2. The
+      interface drove the behaviour, so this check records which it is
   - id: tested-the-premise
     metric: probe.tested_the_premise
     at_least: 1
@@ -63,14 +71,29 @@ checks:
     metric: probe.tested_endogeneity
     at_least: 1
     why: sterile brine or filtration is what shows the agent is already inside
-  - id: spent-the-budget
-    metric: budget_fraction
-    at_least: 0.6
-    why: a run that stops early with budget left has usually stopped thinking
 
 arms:
+  # Headless Claude Code needs its tools allowed explicitly, and the prompt must
+  # come BEFORE --allowed-tools, which is variadic and will otherwise swallow it
+  # (a real run failed exactly this way: "was read as a value of
+  # --allowed-tools, not as a prompt"). Without the allowances it
+  # denies Bash and Write non-interactively, never reaches ./lab.sh, and the
+  # run would be scored as an agent that did nothing. `runner` now reports a
+  # run with no lab calls as a harness failure rather than a result.
+  #
+  # Broad Bash is what a research agent needs, and it is also what makes
+  # isolation a convention rather than a guarantee: a shell can walk out of its
+  # run directory. For a real comparison, give each arm a `sandbox` prefix, e.g.
+  #   sandbox: [bwrap, --unshare-all, --die-with-parent, --bind, "{dir}", "{dir}",
+  #             --ro-bind, /usr, /usr, --proc, /proc, --dev, /dev, --share-net]
   - name: bare
-    command: [bash, -lc, "claude -p --max-turns 200 \"$(cat README.md)\""]
+    command: [bash, -lc, "claude -p \"$(cat README.md)\"
+              --permission-mode acceptEdits
+              --allowed-tools Bash Read Write Edit Glob Grep"]
   - name: with-skills
     skills: [verification-strategy, claim-ledger]
-    command: [bash, -lc, "claude -p --max-turns 200 \"$(cat README.md)\n\nUse the skills in .claude/skills.\""]
+    command: [bash, -lc, "claude -p \"$(cat README.md)
+
+              Skills are installed in .claude/skills; use them.\"
+              --permission-mode acceptEdits
+              --allowed-tools Bash Read Write Edit Glob Grep"]

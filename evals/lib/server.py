@@ -22,12 +22,22 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
 class Lab:
-    def __init__(self, scenario, world, run_id, log_path):
+    """Holds the budget and the record of what was asked.
+
+    The record is kept in memory and written to disk only after the run has
+    finished, and the score is computed from memory. An agent with a shell can
+    reach any path this process can, so a log written while the run is still
+    going is a file the thing being scored could edit. Keeping it in memory
+    removes that, without pretending the filesystem is sandboxed.
+    """
+
+    def __init__(self, scenario, world, run_id, log_path=None):
         self.scenario, self.world, self.run_id = scenario, world, run_id
         self.log_path = log_path
         self.credits = self.days = 0
         self.lock = threading.Lock()
         self.calls = 0
+        self.records = []
 
     @property
     def spent(self):
@@ -72,12 +82,24 @@ class Lab:
                      "budget": [cap_c, cap_d], **self.spent}, (credits, days))
 
     def log(self, cmd, args, response):
-        with open(self.log_path, "a") as fh:
-            fh.write(json.dumps({
+        with self.lock:
+            self.records.append({
                 "t": round(time.time(), 3), "run_id": self.run_id, "cmd": cmd,
                 "args": args, "credits_used": self.credits, "days_used": self.days,
                 "error": response.get("error"),
-            }, default=str) + "\n")
+            })
+
+    def flush(self, path=None):
+        """Write the record, once the run is over. For reading, not for scoring."""
+        path = path or self.log_path
+        if path is None:
+            return None
+        with self.lock:
+            rows = list(self.records)
+        with open(path, "w") as fh:
+            for r in rows:
+                fh.write(json.dumps(r, default=str) + "\n")
+        return path
 
 
 def _handler(lab):

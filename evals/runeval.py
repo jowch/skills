@@ -82,11 +82,12 @@ def cmd_run(a):
     if a.judge:
         for r in payload["runs"]:
             r["judge"] = judge_mod.score(s, Path(r["dir"]), a.judge)
-    out = Path(payload["runs"][0]["dir"]).parent.parent if payload["runs"] else Path(a.out)
+    out = Path(payload["out_dir"])
     (out / "results.json").write_text(json.dumps(payload, indent=2, default=str))
     text = report_mod.render(payload)
     (out / "report.md").write_text(text + "\n")
     print(text)
+    print(f"\nrun directories, logs and results.json: {out}")
     failed = [r for r in payload["runs"] if r["status"] != "ok"]
     return 1 if failed else 0
 
@@ -99,6 +100,12 @@ def _load(out_dir):
 
 
 def cmd_score(a):
+    """Re-score from the written logs, after changing checks or probes.
+
+    The authoritative score in a sweep is computed from the lab's in-memory
+    record; this reads the log file instead, so it reflects the file as it
+    stands now.
+    """
     payload = _load(a.out_dir)
     s = Scenario(payload["scenario_dir"])
     for r in payload["runs"]:
@@ -123,7 +130,7 @@ def main(argv=None):
     r.add_argument("scenario")
     r.add_argument("--arms")
     r.add_argument("--runs", type=int)
-    r.add_argument("--out")
+    r.add_argument("--out", help="default: $EVALS_RUNS_DIR or a temp dir, outside the repo")
     r.add_argument("--skills-root")
     r.add_argument("--judge")
     r.set_defaults(fn=cmd_run)

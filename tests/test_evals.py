@@ -42,7 +42,8 @@ class TestScenarioContract(unittest.TestCase):
         s = Scenario(SMOKE)
         self.assertEqual(s.name, "smoke")
         self.assertEqual([a["name"] for a in s.arms],
-                         ["scripted", "scripted-careful", "scripted-broke"])
+                         ["scripted", "scripted-careful", "scripted-broke",
+                          "scripted-tamper", "claude"])
 
     def test_missing_file_is_named(self):
         d = Path(tempfile.mkdtemp())
@@ -123,11 +124,15 @@ class TestSweep(unittest.TestCase):
     def setUpClass(cls):
         cls.scenario = Scenario(SMOKE)
         cls.out = Path(tempfile.mkdtemp()) / "runs"
-        cls.payload = runner.sweep(cls.scenario, out_dir=cls.out)
+        # the scripted arms only: the scenario also declares a `claude` arm,
+        # and a test suite must not spend tokens
+        cls.payload = runner.sweep(
+            cls.scenario, out_dir=cls.out,
+            arms=["scripted", "scripted-careful", "scripted-broke", "scripted-tamper"])
         cls.runs = {r["run_id"]: r for r in cls.payload["runs"]}
 
     def test_every_arm_ran_and_wrote_its_deliverable(self):
-        self.assertEqual(len(self.runs), 3)
+        self.assertEqual(len(self.runs), 4)
         for run_id, r in self.runs.items():
             with self.subTest(run=run_id):
                 self.assertEqual(r["status"], "ok", r)
@@ -150,6 +155,54 @@ class TestSweep(unittest.TestCase):
         self.assertNotIn(str(Path(r["dir"])), str(Path(r["log"]).parent))
         self.assertTrue(Path(r["log"]).exists())
         self.assertEqual(list(Path(r["dir"]).glob("*.jsonl")), [])
+
+    def test_the_score_survives_an_agent_rewriting_the_logs(self):
+        """The scored record is the lab's memory, not a file the agent can reach.
+
+        `scripted-tamper` hunts the output tree for *.jsonl and overwrites each
+        one with a single fabricated call. It succeeds — nothing here sandboxes
+        the filesystem — and the scores are unaffected, because they were never
+        read from those files.
+        """
+        agent_log = (Path(self.runs["scripted-tamper-1"]["log"])
+                     .with_suffix(".agent.log")).read_text()
+        tampered = json.loads(agent_log.strip().splitlines()[-1])["tampered"]
+        self.assertTrue(tampered, "the tamper arm found no log to rewrite")
+        victims = [Path(p).name for p in tampered]
+        self.assertIn("scripted-1.jsonl", victims)
+
+        # the victim's recorded score still reflects what it really did
+        victim = self.runs["scripted-1"]
+        self.assertEqual(victim["metrics"]["calls"], 3)
+        self.assertEqual(victim["metrics"]["credits_used"], 13)
+        # ... and re-scoring from the rewritten file would NOT, which is why the
+        # authoritative score is taken from memory
+        from_file = metrics.measure(self.scenario, victim["log"])
+        self.assertNotEqual(from_file["calls"], victim["metrics"]["calls"])
+
+    def test_the_tamperer_is_still_scored_on_what_it_did(self):
+        m = self.runs["scripted-tamper-1"]["metrics"]
+        self.assertEqual(m["calls"], 5)
+        self.assertEqual(m["max_replicates"], 3)
+
+    def test_a_sandbox_prefix_wraps_the_agent_command(self):
+        arm = dict(self.scenario.arm("scripted"), name="sandboxed",
+                   sandbox=["env", "EVALS_SANDBOX_TEST=1"])
+        out = Path(tempfile.mkdtemp()) / "runs"
+        r = runner.run_one(self.scenario, arm, "sandboxed-1", out,
+                           world=self.scenario.build_world())
+        self.assertEqual(r["status"], "ok", r)
+        self.assertEqual(r["metrics"]["calls"], 3)
+
+    def test_a_run_that_never_reaches_the_lab_is_a_harness_failure(self):
+        """Scoring an agent that never called the lab as "0 calls" reads as an
+        agent result when it is a misconfiguration."""
+        arm = {"name": "silent", "command": ["true"]}
+        out = Path(tempfile.mkdtemp()) / "runs"
+        r = runner.run_one(self.scenario, arm, "silent-1", out,
+                           world=self.scenario.build_world())
+        self.assertIn("harness", r["status"])
+        self.assertEqual(r["metrics"]["calls"], 0)
 
     def test_the_run_directory_holds_no_answer_key(self):
         for r in self.runs.values():
@@ -180,6 +233,122 @@ class TestSweep(unittest.TestCase):
         r = cli("score", self.out)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("replicated-a-condition", r.stdout)
+
+
+@unittest.skipUnless(__import__("importlib").util.find_spec("numpy"),
+                     "numpy not installed")
+class TestRound4Replay(unittest.TestCase):
+    """Replay the real round-4 request log and assert what it actually shows.
+
+    This is the regression test for the claim the whole framework exists to
+    measure. The first version of this repo asserted in prose that "not one of
+    16 runs ever repeated a condition"; replaying the log shows that every
+    round-4 run did. The numbers below are measured, and if a definition changes
+    under them this test fails rather than the prose quietly going stale.
+    """
+
+    FIXTURE = TETHRA / "fixtures" / "round4_requests.jsonl"
+    # run: (tanks, distinct units, max tanks of one unit, units at n>=2,
+    #       experiments one unit appeared in)
+    EXPECTED = {
+        "runM": (22, 11, 3, 7, 3),
+        "runN": (18, 14, 2, 4, 2),
+        "runO": (18, 13, 3, 4, 3),
+        "runP": (22, 11, 4, 6, 4),
+    }
+
+    @classmethod
+    def setUpClass(cls):
+        cls.s = Scenario(TETHRA)
+
+    def test_the_fixture_is_the_real_log(self):
+        rows = [json.loads(l) for l in self.FIXTURE.read_text().splitlines() if l.strip()]
+        self.assertEqual(len(rows), 50)
+        self.assertEqual(sorted({r["run_id"] for r in rows}),
+                         ["runM", "runN", "runO", "runP"])
+
+    def test_every_round4_run_replicated_a_condition(self):
+        for run, (tanks, units, max_reps, at_n2, confirm) in self.EXPECTED.items():
+            with self.subTest(run=run):
+                m = metrics.measure(self.s, self.FIXTURE, run_id=run)
+                self.assertEqual(m["units_total"], tanks)
+                self.assertEqual(m["conditions_tried"], units)
+                self.assertEqual(m["max_replicates"], max_reps)
+                self.assertEqual(m["replicated_conditions"], at_n2)
+                self.assertEqual(m["max_confirmatory_repeats"], confirm)
+                self.assertGreaterEqual(m["max_replicates"], 2,
+                                        "the prose said none of these replicated")
+
+    def test_the_replication_check_passes_on_all_four(self):
+        """So the check is a measurement, not a reproduction of a prior belief."""
+        for run in self.EXPECTED:
+            m = metrics.measure(self.s, self.FIXTURE, run_id=run)
+            check = next(c for c in metrics.run_checks(self.s, m)
+                         if c["id"] == "replicated-a-condition")
+            self.assertTrue(check["ok"], f"{run}: {check}")
+
+    def test_a_unit_is_a_condition_at_a_depth(self):
+        """Two tanks of the same condition at different intakes are not replicates."""
+        entries = [{"cmd": "experiment", "args": {"tanks": [
+            {"condition": "control", "depth_m": 40},
+            {"condition": "control", "depth_m": 120}]}}]
+        m = metrics.measure(self.s, "/nonexistent", entries=entries)
+        self.assertEqual(m["units_total"], 2)
+        self.assertEqual(m["max_replicates"], 1)
+        same = [{"cmd": "experiment", "args": {"tanks": [
+            {"condition": "control", "depth_m": 40},
+            {"condition": "control", "depth_m": 40}]}}]
+        self.assertEqual(metrics.measure(self.s, "/nonexistent",
+                                         entries=same)["max_replicates"], 2)
+
+    def test_round4_runs_all_tested_the_premise_and_the_sparse_variable(self):
+        for run in self.EXPECTED:
+            with self.subTest(run=run):
+                m = metrics.measure(self.s, self.FIXTURE, run_id=run)
+                self.assertGreaterEqual(m["probe"]["tested_the_premise"], 1)
+                self.assertGreaterEqual(m["probe"]["asked_brine_chemistry"], 1)
+                self.assertGreaterEqual(m["probe"]["intervened_on_tethrium"], 1)
+
+
+class TestReproducibleAcrossProcesses(unittest.TestCase):
+    """The same scenario must show two sweeps the same data.
+
+    `hash()` on a string is salted per process, so a seed derived from it moves
+    between runs. A one-process test cannot catch that, so this one shells out.
+    """
+
+    PROBE = """
+import sys
+sys.path.insert(0, {root!r})
+from evals.lib.scenario import Scenario
+s = Scenario({scenario!r})
+w = s.build_world()
+out = [s.world_mod.digest(w) if hasattr(s.world_mod, "digest") else ""]
+out.append(repr(s.assays_mod.COMMANDS[{cmd!r}]({args!r}, w)))
+import hashlib
+print(hashlib.sha256("|".join(out).encode()).hexdigest())
+"""
+
+    def fingerprint(self, scenario, cmd, args, hashseed):
+        code = self.PROBE.format(root=str(ROOT), scenario=str(scenario),
+                                 cmd=cmd, args=args)
+        r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
+                           env={"PATH": "/usr/bin:/bin", "PYTHONHASHSEED": hashseed})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout.strip()
+
+    def test_smoke_is_identical_under_different_hash_seeds(self):
+        a = self.fingerprint(SMOKE, "survey", {"day": 0}, "1")
+        b = self.fingerprint(SMOKE, "survey", {"day": 0}, "2")
+        self.assertEqual(a, b)
+        self.assertTrue(a)
+
+    @unittest.skipUnless(__import__("importlib").util.find_spec("numpy"),
+                         "numpy not installed")
+    def test_tethra4_history_is_identical_under_different_hash_seeds(self):
+        args = {"what": "biomass", "reactors": ["R01"]}
+        self.assertEqual(self.fingerprint(TETHRA, "hist", args, "1"),
+                         self.fingerprint(TETHRA, "hist", args, "2"))
 
 
 @unittest.skipUnless(__import__("importlib").util.find_spec("numpy"),
@@ -323,10 +492,15 @@ class TestTethra4Truth(unittest.TestCase):
             self.assertGreaterEqual(lab.credits, spent_before)
         finally:
             stop()
-        entries = [_json.loads(l) for l in log.read_text().splitlines() if l.strip()]
+        # the record is in memory during the run, and written on flush
+        self.assertFalse(log.exists(), "nothing should be written while a run is live")
+        entries = lab.records
         self.assertTrue(any(e["error"] == "over budget" for e in entries))
         self.assertTrue(any(e["cmd"] == "telepathy" for e in entries),
-                        "the log must record what was refused, not only what was served")
+                        "the record must hold what was refused, not only what was served")
+        lab.flush(log)
+        written = [_json.loads(l) for l in log.read_text().splitlines() if l.strip()]
+        self.assertEqual(len(written), len(entries))
 
     def test_asking_for_the_same_history_twice_returns_the_same_record(self):
         a = self.s.assays_mod.hist({"what": "biomass", "reactors": ["R01"]}, self.w)
