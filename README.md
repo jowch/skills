@@ -15,8 +15,13 @@ In Claude Code, as a plugin:
 
 ```
 /plugin install research-skills --marketplace jowch/skills
-# Claude Code before 2.1.275: /plugin marketplace add jowch/skills
-#                             /plugin install research-skills@jowch-skills
+```
+
+On Claude Code before 2.1.275, add the marketplace first:
+
+```
+/plugin marketplace add jowch/skills
+/plugin install research-skills@jowch-skills
 ```
 
 Or with the `skills` CLI:

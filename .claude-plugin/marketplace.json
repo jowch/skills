@@ -8,7 +8,7 @@
     {
       "name": "research-skills",
       "source": "./",
-      "description": "Verification strategy, claim ledger and correction skills for scientific research projects."
+      "description": "Claude Code skills for scientific research. Every skill under skills/ is included."
     }
   ]
 }
