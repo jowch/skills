@@ -5,8 +5,14 @@ Run from the project root, or pass the directory holding the suite:
 
     verify_audit.py [verify/]
 
-It enforces four things that prose cannot:
+It enforces five things that prose cannot:
 
+0. **Doctor.** Every input in `inputs.tsv` exists and still hashes to the value
+   recorded when the outputs were built. An input that changed without the
+   outputs being regenerated makes every downstream output unverified, however
+   well its checks pass. A stale output that still passes is the quietest way a
+   verification suite lies, so this runs first and nothing else is trusted
+   after it fires.
 1. Every output listed in `outputs.tsv` exists.
 2. Every output has an inspection row in `inspections.tsv` whose hash matches the
    file as it stands now. Editing an output invalidates its inspection.
@@ -16,6 +22,7 @@ It enforces four things that prose cannot:
 
 File formats (tab-separated, `#` comments, header row required):
 
+  inputs.tsv       input   sha256       note
   outputs.tsv      output  produced_by  reference  check
   inspections.tsv  output  sha256       date       finding
 
@@ -24,9 +31,11 @@ a published value, an invariant, an orthogonal measurement, a simulation with
 known ground truth, or `eye` for a figure that only inspection can check.
 `check` is a path to an executable, or `-` when the reference is `eye`.
 
-A check is called as `<check> <output>` and must exit 0 on a good input and
-non-zero on a bad one. Its known-bad fixture is the file matching
-`<check's directory>/fixtures/<check stem>.bad.*`.
+A check is called as `<check> <output>` and exits `0` verified, `1` failed, `2`
+inconclusive — it could not run, because reference data is missing, a fit did not
+converge, or the sample is too small. **Inconclusive is not a pass.** This script
+reports it separately and exits `2` when inconclusive findings are the only ones,
+`1` when anything actually failed.
 """
 import hashlib
 import os
@@ -62,11 +71,39 @@ def read_tsv(path, cols):
     return rows
 
 
+def resolve(base, p):
+    return Path(p) if Path(p).is_absolute() else base / p
+
+
+def doctor(root, base):
+    """Step 0. Returns (problems, inconclusive)."""
+    problems, inconclusive = [], []
+    for row in read_tsv(root / "inputs.tsv", ["input", "sha256", "note"]):
+        src, recorded = row["input"], row["sha256"].replace("sha256:", "")[:12]
+        p = resolve(base, src)
+        if not p.exists():
+            inconclusive.append(
+                f"input missing\t{src}\tnothing downstream can be verified without it"
+                f" ({row['note']})")
+            continue
+        if not recorded or recorded == "-":
+            problems.append(f"input unhashed\t{src}\trecord its sha256 in inputs.tsv")
+            continue
+        digest = sha256(p)
+        if digest != recorded:
+            problems.append(
+                f"input changed\t{src}\tis sha256:{digest}, outputs were built from "
+                f"sha256:{recorded}. Regenerate before trusting any check")
+    return problems, inconclusive
+
+
 def main(argv):
     root = Path(argv[1]) if len(argv) > 1 else Path("verify")
     if not root.is_dir():
         raise SystemExit(f"FAIL\tno verification suite at {root}/")
     base = root.parent
+
+    problems, inconclusive = doctor(root, base)
 
     outputs = read_tsv(root / "outputs.tsv", ["output", "produced_by", "reference", "check"])
     inspections = read_tsv(root / "inspections.tsv", ["output", "sha256", "date", "finding"])
@@ -74,10 +111,9 @@ def main(argv):
     for row in inspections:
         seen.setdefault(row["output"], []).append(row)
 
-    problems = []
     for row in outputs:
         out = row["output"]
-        p = (base / out) if not Path(out).is_absolute() else Path(out)
+        p = resolve(base, out)
         if not p.exists():
             problems.append(f"missing output\t{out}\tproduced_by: {row['produced_by']}")
             continue
@@ -100,7 +136,7 @@ def main(argv):
             if row["reference"].strip().lower() != "eye":
                 problems.append(f"no check\t{out}\treference '{row['reference']}' needs a check")
             continue
-        cp = (base / check) if not Path(check).is_absolute() else Path(check)
+        cp = resolve(base, check)
         if not cp.exists():
             problems.append(f"missing check\t{out}\t{check}")
             continue
@@ -117,21 +153,34 @@ def main(argv):
             r = subprocess.run([str(cp), str(bad)], capture_output=True, text=True)
             if r.returncode == 0:
                 problems.append(f"check cannot fail\t{check}\tpassed its known-bad {bad.name}")
+            elif r.returncode == 2:
+                inconclusive.append(
+                    f"fixture inconclusive\t{check}\tcould not run on its known-bad "
+                    f"{bad.name}, so it is unproven")
         r = subprocess.run([str(cp), str(p)], capture_output=True, text=True)
-        if r.returncode != 0:
-            tail = (r.stdout + r.stderr).strip().splitlines()
-            problems.append(f"check failed\t{out}\t{check}: {tail[-1] if tail else 'exit %d' % r.returncode}")
+        tail = (r.stdout + r.stderr).strip().splitlines()
+        why = tail[-1] if tail else f"exit {r.returncode}"
+        if r.returncode == 2:
+            inconclusive.append(f"inconclusive\t{out}\t{check}: {why}")
+        elif r.returncode != 0:
+            problems.append(f"check failed\t{out}\t{check}: {why}")
 
     extra = set(seen) - {r["output"] for r in outputs}
     for out in sorted(extra):
         problems.append(f"inspected but unmapped\t{out}\tadd it to outputs.tsv or delete the row")
 
-    print(f"{len(outputs)} outputs, {len(inspections)} inspections, {len(problems)} problems")
+    print(f"{len(outputs)} outputs, {len(inspections)} inspections, "
+          f"{len(problems)} problems, {len(inconclusive)} inconclusive")
     for line in problems:
         print("FAIL\t" + line)
-    if not problems:
-        print("PASS\tevery output is checked against a reference and inspected at its current hash")
-    return 1 if problems else 0
+    for line in inconclusive:
+        print("INCONCLUSIVE\t" + line)
+    if not problems and not inconclusive:
+        print("PASS\tevery output is built from the recorded inputs, checked against a "
+              "reference and inspected at its current hash")
+    if problems:
+        return 1
+    return 2 if inconclusive else 0
 
 
 if __name__ == "__main__":

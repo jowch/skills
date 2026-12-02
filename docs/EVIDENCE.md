@@ -81,6 +81,13 @@ looked the most causal.
   escalated on consecutive steps without a belief change. Four rounds, no
   consistent benefit; in round 4 the checkpoint produced both the best and the
   worst run.
+- **Taken from pstack rather than re-derived:** input hashing and a doctor step,
+  the append-only ledger with supersession instead of edits, writing the decision
+  before the run, the inconclusive verdict, the maintenance pass, and escaping
+  cells a spreadsheet would execute. None of these came out of the simulations;
+  they come from Lauren Tan's skills, where they already survived contact with
+  real projects. The simulations were run to decide what to add to that base, not
+  to rediscover it.
 - **Known limits of this evidence:** worlds written by a model are cleaner than
   real data, the truths in rounds 2 and 3 echoed published biology, four runs
   per round is a small sample, and the agents shared a filesystem (in round 4

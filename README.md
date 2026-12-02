@@ -6,14 +6,27 @@ the work, because prose goes stale and nothing fails when prose is wrong.
 | Skill | What it does |
 |---|---|
 | [`verification-strategy`](skills/verification-strategy/SKILL.md) | Design a project's verification layer with the user and commit it as runnable checks. Renders figures at final size for inspection, and audits that every output is checked against a reference, inspected at its current hash, and covered by a check that provably fails on a known-bad input. |
-| [`claim-ledger`](skills/claim-ledger/SKILL.md) | Tie every claim to its evidence, sample size, replicate count and falsifier. Refuses a causal claim that rests on one replicate or names no measured rivals. |
+| [`maintain-verification-strategy`](skills/maintain-verification-strategy/SKILL.md) | Keep that suite honest as the analysis changes: index hygiene, the doctor, a per-output source review, a regenerate-and-inspect pass, and triage of map drift versus a real regression. |
+| [`claim-ledger`](skills/claim-ledger/SKILL.md) | Tie every claim to the prediction made before the data was seen, its evidence, sample size, replicate count and falsifier, in an append-only ledger. Refuses a causal claim that rests on one replicate or names no measured rivals. |
 | [`correct`](skills/correct/SKILL.md) | Turn a repeated correction into a check instead of another line of documentation. Vendored from [pstack](https://github.com/cursor/plugins/tree/main/pstack). |
 
-## Why these three
+## Lineage
+
+Three of these are adaptations of Lauren Tan's [pstack](https://github.com/cursor/plugins/tree/main/pstack)
+skills rather than fresh writing: `create-verification-skill`,
+`maintain-verification-skill` and `show-me-your-work`. Her inverse trust pyramid
+is the design — codebase, static analysis, verification, prose, human review, in
+that order — and what changed here is the bottom of it. An analysis has no
+application to drive, so "drive the feature" becomes "check the number against
+something external, and look at the figure at print size". `NOTICE` records what
+came from where.
+
+## Why these
 
 They come from four simulated studies run with autonomous agents, in which the
 brief's premise was wrong and the data was noisy and underdetermined. The
-transcripts and the world models are the evidence behind each design choice.
+transcripts and the world models are the evidence behind what was added to
+pstack's base, and behind what was tried and dropped.
 
 What the agents did **not** need help with: rejecting a wrong premise, spotting
 confounding, refusing to treat pseudo-replicates as independent, or finding a
@@ -32,8 +45,7 @@ What they got wrong, every time:
   logged daily while the true driver was sampled monthly.
 - **Not looking at their own figures** unless told to.
 
-`verification-strategy` and `claim-ledger` exist to make those four failures
-hard. An explicit reframing checkpoint was also tested across all four studies
+These skills exist to make those four failures hard. An explicit reframing checkpoint was also tested across all four studies
 and dropped: it produced both the best and the worst run, with no consistent
 benefit.
 
@@ -66,4 +78,6 @@ MIT — see [`LICENSE`](./LICENSE).
 `skills/correct/SKILL.md` is a verbatim copy of the `correct` skill from
 [pstack](https://github.com/cursor/plugins/tree/main/pstack), used under the MIT
 License, Copyright (c) 2026 Lauren Tan. Its license is kept alongside it at
-[`skills/correct/LICENSE.pstack`](skills/correct/LICENSE.pstack).
+[`skills/correct/LICENSE.pstack`](skills/correct/LICENSE.pstack). Three further
+skills here are adaptations of pstack skills; see [`NOTICE`](./NOTICE) for what
+derives from what. A test fails if an adapted skill is missing from it.

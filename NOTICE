@@ -1,0 +1,13 @@
+# Third-party attribution
+
+Parts of this repository derive from [pstack](https://github.com/cursor/plugins/tree/main/pstack)
+by Lauren Tan, used under the MIT License, Copyright (c) 2026 Lauren Tan.
+
+| This repo | Upstream pstack skill | Relationship |
+|---|---|---|
+| `skills/correct` | `correct` | Verbatim copy. Upstream license kept at `skills/correct/LICENSE.pstack`. |
+| `skills/verification-strategy` | `create-verification-skill` | Adapted. The interview, the generated-suite layout, the doctor, the known-bad fixture rule and the prove-it-can-fail handover are upstream; the reference ranking, figure contact sheets and inspection ledger are ours. |
+| `skills/maintain-verification-strategy` | `maintain-verification-skill` | Adapted. The pass structure, the clean/changed/blocked outcomes, the edit-scope rule and the triage buckets are upstream; the regenerate-and-inspect pass replaces driving an application. |
+| `skills/claim-ledger` | `show-me-your-work`, `principle-explain-the-number` | Adapted. The append-only TSV, the supersede-rather-than-edit rule, write-the-decision-before-you-run and the spreadsheet formula escaping are upstream; the research columns (`n`, `replicates`, `rivals`, `falsifier`) and their validation are ours.|
+
+Everything else in this repository is MIT licensed — see `LICENSE`.

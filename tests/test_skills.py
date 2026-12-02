@@ -23,9 +23,28 @@ AUDIT = SKILLS / "verification-strategy" / "scripts" / "verify_audit.py"
 SHEET = SKILLS / "verification-strategy" / "scripts" / "figure_sheet.py"
 CLAIMS = SKILLS / "claim-ledger" / "scripts" / "claims.py"
 
-GOOD_LEDGER = "\t".join(
-    ["id", "claim", "kind", "evidence", "n", "replicates", "rivals", "falsifier", "status"]
-)
+COLS = ["id", "claim", "kind", "predicted", "evidence", "n", "replicates",
+        "rivals", "falsifier", "status", "supersedes"]
+HEADER = "\t".join(COLS)
+
+DEFAULTS = {
+    "id": "c1",
+    "claim": "Low tethrium triggers the crashes",
+    "kind": "causal",
+    "predicted": "expected supplemented tanks to stop crashing",
+    "evidence": "run3",
+    "n": "18",
+    "replicates": "3",
+    "rivals": "temperature daily, crowding per 3 d",
+    "falsifier": "A heat pulse at high tethrium that still crashes",
+    "status": "supported",
+    "supersedes": "-",
+}
+
+
+def row(**kw):
+    r = dict(DEFAULTS, **kw)
+    return [r[c] for c in COLS]
 
 
 def run(args, **kw):
@@ -41,20 +60,18 @@ class TestClaims(unittest.TestCase):
     def ledger(self, rows):
         d = Path(tempfile.mkdtemp())
         p = d / "claims.tsv"
-        p.write_text(GOOD_LEDGER + "\n" + "\n".join("\t".join(r) for r in rows) + "\n")
+        p.write_text(HEADER + "\n" + "\n".join("\t".join(r) for r in rows) + "\n")
         return p
 
     def test_init_then_check_passes(self):
-        d = Path(tempfile.mkdtemp())
-        p = d / "claims.tsv"
+        p = Path(tempfile.mkdtemp()) / "claims.tsv"
         self.assertEqual(run([CLAIMS, "init", p]).returncode, 0)
         r = run([CLAIMS, "check", p])
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("PASS", r.stdout)
 
     def test_init_ships_the_example_commented_out(self):
-        d = Path(tempfile.mkdtemp())
-        p = d / "claims.tsv"
+        p = Path(tempfile.mkdtemp()) / "claims.tsv"
         run([CLAIMS, "init", p])
         rows = [l for l in p.read_text().splitlines()[1:]
                 if l.strip() and not l.lstrip().startswith("#")]
@@ -62,8 +79,7 @@ class TestClaims(unittest.TestCase):
         self.assertIn("tethrium-trigger", p.read_text())
 
     def test_init_refuses_to_clobber(self):
-        d = Path(tempfile.mkdtemp())
-        p = d / "claims.tsv"
+        p = Path(tempfile.mkdtemp()) / "claims.tsv"
         run([CLAIMS, "init", p])
         self.assertNotEqual(run([CLAIMS, "init", p]).returncode, 0)
 
@@ -71,101 +87,145 @@ class TestClaims(unittest.TestCase):
         r = run([CLAIMS, "check", Path(tempfile.mkdtemp()) / "nope.tsv"])
         self.assertNotEqual(r.returncode, 0)
 
+    def test_good_row_passes(self):
+        r = run([CLAIMS, "check", self.ledger([row()])])
+        self.assertEqual(r.returncode, 0, r.stdout)
+
     def test_causal_claim_on_one_replicate_cannot_be_supported(self):
-        p = self.ledger([[
-            "c1", "Low tethrium triggers the crashes", "causal", "run3",
-            "18", "1", "temperature daily, crowding per 3 d",
-            "A heat pulse at high tethrium that still crashes", "supported",
-        ]])
-        r = run([CLAIMS, "check", p])
+        r = run([CLAIMS, "check", self.ledger([row(replicates="1")])])
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("replicate", r.stdout)
 
     def test_same_claim_passes_when_labelled_unreplicated(self):
-        p = self.ledger([[
-            "c1", "Low tethrium triggers the crashes", "causal", "run3",
-            "18", "1", "temperature daily, crowding per 3 d",
-            "A heat pulse at high tethrium that still crashes", "unreplicated",
-        ]])
-        r = run([CLAIMS, "check", p])
+        r = run([CLAIMS, "check",
+                 self.ledger([row(replicates="1", status="unreplicated")])])
         self.assertEqual(r.returncode, 0, r.stdout)
 
     def test_causal_claim_without_rivals_fails(self):
-        p = self.ledger([[
-            "c1", "Low tethrium triggers the crashes", "causal", "run3",
-            "18", "3", "-", "A heat pulse at high tethrium that still crashes", "supported",
-        ]])
-        r = run([CLAIMS, "check", p])
+        r = run([CLAIMS, "check", self.ledger([row(rivals="-")])])
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("rival", r.stdout)
 
     def test_claim_without_falsifier_fails(self):
-        p = self.ledger([[
-            "c1", "Crashes follow the tidal cycle", "descriptive", "run3",
-            "18", "3", "none", "none", "supported",
-        ]])
-        r = run([CLAIMS, "check", p])
+        r = run([CLAIMS, "check", self.ledger([row(falsifier="none")])])
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("falsifier", r.stdout)
 
+    def test_claim_without_a_prediction_fails(self):
+        r = run([CLAIMS, "check", self.ledger([row(predicted="-")])])
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("prediction", r.stdout)
+
+    def test_post_hoc_claim_cannot_be_supported(self):
+        r = run([CLAIMS, "check", self.ledger([row(predicted="post-hoc")])])
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("post-hoc", r.stdout)
+
+    def test_post_hoc_claim_passes_as_exploratory(self):
+        r = run([CLAIMS, "check",
+                 self.ledger([row(predicted="post-hoc", status="exploratory")])])
+        self.assertEqual(r.returncode, 0, r.stdout)
+
     def test_unresolvable_evidence_fails(self):
-        p = self.ledger([[
-            "c1", "Crashes follow the tidal cycle", "descriptive", "the analysis",
-            "18", "3", "none", "A cohort with no tidal clustering", "supported",
-        ]])
-        r = run([CLAIMS, "check", p])
+        r = run([CLAIMS, "check", self.ledger([row(evidence="the analysis")])])
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("evidence", r.stdout)
 
     def test_duplicate_id_fails(self):
-        row = ["c1", "Crashes follow the tidal cycle", "descriptive", "run3",
-               "18", "3", "none", "A cohort with no tidal clustering", "supported"]
-        r = run([CLAIMS, "check", self.ledger([row, row])])
+        r = run([CLAIMS, "check", self.ledger([row(), row()])])
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("duplicate", r.stdout)
 
+    def test_superseded_row_is_kept_but_not_validated(self):
+        """History stays as written; only the live row is held to the rules."""
+        bad = row(id="c1", replicates="1", status="supported")
+        fix = row(id="c2", status="unreplicated", replicates="1", supersedes="c1")
+        p = self.ledger([bad, fix])
+        r = run([CLAIMS, "check", p])
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("2 rows, 1 live", r.stdout)
+        self.assertIn("c1", p.read_text(), "the superseded row must not be removed")
+
+    def test_superseding_an_unknown_id_fails(self):
+        r = run([CLAIMS, "check", self.ledger([row(supersedes="ghost")])])
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("unknown id", r.stdout)
+
+    def test_formula_cell_is_rejected_on_read(self):
+        r = run([CLAIMS, "check",
+                 self.ledger([row(falsifier="=0 after washout")])])
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("formula", r.stdout)
+
+    def test_log_escapes_a_formula_cell(self):
+        p = Path(tempfile.mkdtemp()) / "claims.tsv"
+        run([CLAIMS, "init", p])
+        fields = row(falsifier="=0 after washout")
+        r = run([CLAIMS, "log", p, *fields])
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("'=0 after washout", p.read_text())
+        self.assertEqual(run([CLAIMS, "check", p]).returncode, 0)
+
+    def test_log_refuses_the_wrong_field_count(self):
+        p = Path(tempfile.mkdtemp()) / "claims.tsv"
+        run([CLAIMS, "init", p])
+        self.assertNotEqual(run([CLAIMS, "log", p, "c9", "too few"]).returncode, 0)
+
     def test_bad_header_fails(self):
-        d = Path(tempfile.mkdtemp())
-        p = d / "claims.tsv"
+        p = Path(tempfile.mkdtemp()) / "claims.tsv"
         p.write_text("claim\tevidence\nsomething\tsomewhere\n")
         self.assertNotEqual(run([CLAIMS, "check", p]).returncode, 0)
 
-    def test_report_lists_every_claim(self):
+    def test_report_lists_live_claims_and_counts_the_rest(self):
         p = self.ledger([
-            ["c1", "Crashes follow the tidal cycle", "descriptive", "run3",
-             "18", "3", "none", "A cohort with no tidal clustering", "supported"],
-            ["c2", "Filtration lowers crash depth", "causal", "run4",
-             "6", "3", "antiviral per 3 d", "A filtered tank crashing as deep", "exploratory"],
+            row(id="c1", claim="Crashes follow the tidal cycle", kind="descriptive"),
+            row(id="c2", claim="Filtration lowers crash depth", supersedes="c1"),
         ])
         r = run([CLAIMS, "report", p])
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("Crashes follow the tidal cycle", r.stdout)
         self.assertIn("Filtration lowers crash depth", r.stdout)
+        self.assertNotIn("| Crashes follow the tidal cycle |", r.stdout)
+        self.assertIn("1 superseded row", r.stdout)
 
 
 class TestVerifyAudit(unittest.TestCase):
-    def project(self, *, inspect=True, fixture=True, stale=False, check_passes=True):
+    def project(self, *, inspect=True, fixture=True, stale=False, check_passes=True,
+                inputs=True, input_changed=False, inconclusive=False):
         """Build a throwaway project with a verification suite."""
         d = Path(tempfile.mkdtemp())
         (d / "verify" / "checks" / "fixtures").mkdir(parents=True)
         (d / "data").mkdir()
-        (d / "data" / "raw.csv").write_text("x\n1\n2\n3\n")
+        raw = d / "data" / "raw.csv"
+        raw.write_text("x\n1\n2\n3\n")
         out = d / "summary.csv"
         out.write_text("n\n3\n" if check_passes else "n\n99\n")
 
         chk = d / "verify" / "checks" / "rowcount.py"
-        chk.write_text(
-            "#!/usr/bin/env python3\n"
-            "import sys, csv, pathlib\n"
-            "rows = list(csv.DictReader(open(sys.argv[1])))\n"
-            "total = sum(int(r['n']) for r in rows)\n"
-            "src = len(open(pathlib.Path(__file__).parents[2] / 'data' / 'raw.csv'"
-            ").read().strip().splitlines()) - 1\n"
-            "sys.exit(0) if total == src else (print(f'{total} != {src}'), sys.exit(1))\n"
-        )
+        if inconclusive:
+            chk.write_text(
+                "#!/usr/bin/env python3\n"
+                "import sys\nprint('reference data not available')\nsys.exit(2)\n")
+        else:
+            chk.write_text(
+                "#!/usr/bin/env python3\n"
+                "import sys, csv, pathlib\n"
+                "rows = list(csv.DictReader(open(sys.argv[1])))\n"
+                "total = sum(int(r['n']) for r in rows)\n"
+                "src = len(open(pathlib.Path(__file__).parents[2] / 'data' / 'raw.csv'"
+                ").read().strip().splitlines()) - 1\n"
+                "sys.exit(0) if total == src else (print(f'{total} != {src}'), sys.exit(1))\n"
+            )
         chk.chmod(0o755)
         if fixture:
             (d / "verify" / "checks" / "fixtures" / "rowcount.bad.csv").write_text("n\n7\n")
+
+        if inputs:
+            digest = sha(raw)
+            (d / "verify" / "inputs.tsv").write_text(
+                "input\tsha256\tnote\n"
+                f"data/raw.csv\tsha256:{digest}\tthe source table\n")
+        if input_changed:
+            raw.write_text("x\n1\n2\n3\n4\n")
 
         (d / "verify" / "outputs.tsv").write_text(
             "output\tproduced_by\treference\tcheck\n"
@@ -188,19 +248,19 @@ class TestVerifyAudit(unittest.TestCase):
     def test_uninspected_output_fails(self):
         d = self.project(inspect=False)
         r = run([AUDIT, d / "verify"], cwd=d)
-        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(r.returncode, 1)
         self.assertIn("uninspected", r.stdout)
 
     def test_stale_inspection_fails(self):
         d = self.project(stale=True)
         r = run([AUDIT, d / "verify"], cwd=d)
-        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(r.returncode, 1)
         self.assertIn("stale inspection", r.stdout)
 
     def test_check_without_known_bad_fixture_fails(self):
         d = self.project(fixture=False)
         r = run([AUDIT, d / "verify"], cwd=d)
-        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(r.returncode, 1)
         self.assertIn("known-bad fixture", r.stdout)
 
     def test_check_that_cannot_fail_is_caught(self):
@@ -210,27 +270,62 @@ class TestVerifyAudit(unittest.TestCase):
         chk.write_text("#!/usr/bin/env python3\nimport sys\nsys.exit(0)\n")
         chk.chmod(0o755)
         r = run([AUDIT, d / "verify"], cwd=d)
-        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(r.returncode, 1)
         self.assertIn("cannot fail", r.stdout)
 
     def test_failing_check_is_reported(self):
         d = self.project(check_passes=False)
         r = run([AUDIT, d / "verify"], cwd=d)
-        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(r.returncode, 1)
         self.assertIn("check failed", r.stdout)
+
+    def test_inconclusive_check_is_neither_pass_nor_failure(self):
+        d = self.project(inconclusive=True)
+        r = run([AUDIT, d / "verify"], cwd=d)
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn("INCONCLUSIVE", r.stdout)
+        self.assertNotIn("PASS", r.stdout)
+        self.assertNotIn("FAIL", r.stdout)
+
+    def test_changed_input_fails_even_when_every_check_passes(self):
+        d = self.project(input_changed=True)
+        r = run([AUDIT, d / "verify"], cwd=d)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("input changed", r.stdout)
+
+    def test_missing_input_is_inconclusive(self):
+        d = self.project()
+        (d / "data" / "raw.csv").unlink()
+        r = run([AUDIT, d / "verify"], cwd=d)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("input missing", r.stdout)
+
+    def test_suite_without_input_hashes_fails(self):
+        d = self.project(inputs=False)
+        r = run([AUDIT, d / "verify"], cwd=d)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("inputs.tsv", r.stdout + r.stderr)
+
+    def test_unhashed_input_fails(self):
+        d = self.project()
+        (d / "verify" / "inputs.tsv").write_text(
+            "input\tsha256\tnote\ndata/raw.csv\t-\tthe source table\n")
+        r = run([AUDIT, d / "verify"], cwd=d)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("unhashed", r.stdout)
 
     def test_missing_output_fails(self):
         d = self.project()
         (d / "summary.csv").unlink()
         r = run([AUDIT, d / "verify"], cwd=d)
-        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(r.returncode, 1)
         self.assertIn("missing output", r.stdout)
 
     def test_non_executable_check_fails(self):
         d = self.project()
         (d / "verify" / "checks" / "rowcount.py").chmod(0o644)
         r = run([AUDIT, d / "verify"], cwd=d)
-        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(r.returncode, 1)
         self.assertIn("not executable", r.stdout)
 
     def test_non_eye_reference_without_check_fails(self):
@@ -240,7 +335,7 @@ class TestVerifyAudit(unittest.TestCase):
             "summary.csv\tmake summary\trecomputation\t-\n"
         )
         r = run([AUDIT, d / "verify"], cwd=d)
-        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(r.returncode, 1)
         self.assertIn("no check", r.stdout)
 
     def test_eye_reference_needs_only_an_inspection(self):
@@ -372,6 +467,17 @@ class TestSkillMetadata(unittest.TestCase):
         if correct.exists():
             self.assertTrue((correct / "LICENSE.pstack").exists(),
                             "vendored skill must keep its upstream license")
+
+    def test_every_skill_derived_from_pstack_is_listed_in_notice(self):
+        """Attribution is a check, not a good intention."""
+        notice = (ROOT / "NOTICE").read_text()
+        derived = [d.name for d in self.skill_dirs()
+                   if "pstack" in (d / "SKILL.md").read_text()]
+        self.assertTrue(derived, "no skill mentions pstack; this test would prove nothing")
+        for name in derived:
+            with self.subTest(skill=name):
+                self.assertIn(name, notice,
+                              f"{name} derives from pstack but is not listed in NOTICE")
 
 
 if __name__ == "__main__":
