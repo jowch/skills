@@ -99,11 +99,35 @@ def _launch(scenario, arm, key, run_dir, run_id, out, env):
            for c in list(arm.get("sandbox") or []) + list(arm[key])]
     try:
         proc = subprocess.run(
-            cmd, cwd=str(run_dir), stdout=out, stderr=subprocess.STDOUT,
+            cmd, cwd=str(run_dir), stdin=subprocess.DEVNULL, stdout=out,
+            stderr=subprocess.STDOUT,
             timeout=arm.get("timeout_s") or scenario.timeout, env=env)
         return proc.returncode, "ok"
     except subprocess.TimeoutExpired:
         return None, "timeout"
+
+
+def agent_usage(log_path):
+    """What the agent's own CLI says the run cost: the sum over every JSON
+    `result` line in its log, one per phase. None when the agent printed none,
+    as a scripted arm does not."""
+    total, seen = {"cost_usd": 0.0, "turns": 0, "input_tokens": 0, "output_tokens": 0,
+                   "cache_read_tokens": 0, "cache_write_tokens": 0}, False
+    for line in Path(log_path).read_text(errors="replace").splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(event, dict) or event.get("type") != "result":
+            continue
+        seen, usage = True, event.get("usage") or {}
+        total["cost_usd"] += event.get("total_cost_usd") or 0
+        total["turns"] += event.get("num_turns") or 0
+        total["input_tokens"] += usage.get("input_tokens") or 0
+        total["output_tokens"] += usage.get("output_tokens") or 0
+        total["cache_read_tokens"] += usage.get("cache_read_input_tokens") or 0
+        total["cache_write_tokens"] += usage.get("cache_creation_input_tokens") or 0
+    return total if seen else None
 
 
 def score_forecast(scenario, world, records, path):
@@ -186,6 +210,7 @@ def run_one(scenario, arm, run_id, out_dir, skills_root=None, world=None, env=No
         "returncode": returncode, "elapsed_s": elapsed, "dir": str(run_dir),
         "log": str(log_path), "metrics": m, "checks": checks,
         "deliverables_missing": missing,
+        "usage": agent_usage(log_dir / f"{run_id}.agent.log"),
     }
     if scenario.forecast:
         v = variant or {}

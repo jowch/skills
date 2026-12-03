@@ -752,12 +752,36 @@ class TestThroughTheHarness(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("PASS\tgate", r.stdout)
 
-    def test_real_agent_arms_are_refused_without_a_sandbox(self):
+    def test_real_agent_arms_ship_sandboxed_and_are_refused_without_it(self):
+        """Checked on the arm, never by sweeping it: a sweep of a sandboxed
+        agent arm launches a real agent and spends money."""
         from evals.lib import runner
         from evals.lib.scenario import ScenarioError
-        with self.assertRaises(ScenarioError):
-            runner.sweep(self.scenario, arms=["bare"], worlds=1)
+        for name in ("bare", "with-skills", "placebo"):
+            arm = self.scenario.arm(name)
+            self.assertIn("sandbox.sh", arm["sandbox"][1])
+            self.assertIn("--model claude-opus-5-5", arm["command"][-1])
+            self.assertEqual(arm["command"][-1].split("--model")[1],
+                             arm["forecast"][-1].split("--model")[1])
+            bare = {k: v for k, v in arm.items() if k != "sandbox"}
+            with self.assertRaises(ScenarioError):
+                runner.require_sandbox(self.scenario, bare)
 
+    def test_usage_is_summed_over_the_phases_the_agent_logged(self):
+        import tempfile
+        from evals.lib import runner
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "a.log"
+            line = json.dumps({"type": "result", "total_cost_usd": 0.5, "num_turns": 3,
+                               "usage": {"input_tokens": 1, "output_tokens": 10,
+                                         "cache_read_input_tokens": 100,
+                                         "cache_creation_input_tokens": 20}})
+            log.write_text(f"not json\n{line}\n{json.dumps({'type': 'assistant'})}\n{line}\n")
+            self.assertEqual(runner.agent_usage(log), {
+                "cost_usd": 1.0, "turns": 6, "input_tokens": 2, "output_tokens": 20,
+                "cache_read_tokens": 200, "cache_write_tokens": 40})
+            log.write_text("plain output\n")
+            self.assertIsNone(runner.agent_usage(log))
 
 if __name__ == "__main__":
     unittest.main()

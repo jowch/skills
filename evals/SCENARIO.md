@@ -101,6 +101,24 @@ Two things a real arm gets wrong on the first try, both found by running one:
 - `--allowed-tools` is variadic, so a prompt placed after it is swallowed as a
   tool name. Put the prompt first. The error reads "was read as a value of
   --allowed-tools, not as a prompt".
+- The agent inherits the caller's Claude Code configuration: connectors,
+  hooks, memory. Pass `--setting-sources project --strict-mcp-config` and an
+  explicit `--tools` list, and unset any environment variable that injects
+  context before launching the sweep. Ask a throwaway run what it can see.
+- Pin `--model` and `--effort` in the arm, so a result names what produced it.
+- A test that sweeps a sandboxed agent arm launches a real agent. Assert on the
+  arm instead.
+
+`evals/sandbox.sh <run_dir> <command...>` is a sandbox prefix that needs only
+root and `unshare`: in a private mount namespace it covers this checkout and
+the sweep's output directory with empty filesystems, makes the run directory
+`/run/evalrun`, keeps the agent's saved sessions inside it so the forecast
+phase can `--continue`, and drops every capability. It does not restrict the
+network, and this repository is public, so read the transcripts for fetches.
+
+With `--output-format stream-json --verbose` the agent's log carries its tool
+calls and a `result` line per phase; the runner sums those lines into each
+run's `usage` (cost, turns, tokens) in `results.json`.
 
 A run that never reaches the lab is reported as `harness: the agent never
 reached the lab`, not scored as an agent that did nothing.
