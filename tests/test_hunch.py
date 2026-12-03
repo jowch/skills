@@ -406,8 +406,9 @@ class TestWorld(unittest.TestCase):
                 about = assays.about({}, w)
                 self.assertFalse(banned & set(about))
                 self.assertEqual(set(about), {"units", "factors", "premise", "unreliable",
-                                              "unsettable", "reading_error", "period",
-                                              "incident", "trial_periods"})
+                                              "unsettable", "reading_error", "base_rates",
+                                              "effects", "period", "incident",
+                                              "trial_periods"})
                 q = world_mod.questions(w)
                 self.assertEqual(set(q), {"driver", "rates"})
                 self.assertEqual(q["driver"][-1], "none")
@@ -559,6 +560,10 @@ class TestAssays(unittest.TestCase):
             for want in (f"between {model.N_MIN} and {model.N_MAX} weeks",
                          f"about 1 time in {round(1 / model.P_PREMISE)}",
                          f"wrong about 1 time in {round(1 / model.ERR)}",
+                         "is one of " + ", ".join(f"{round(100 * b)}%" for b in model.BASES[:-1])
+                         + f" or {round(100 * model.BASES[-1])}%.",
+                         "adds one of " + ", ".join(str(round(100 * e)) for e in model.EFFS[:-1])
+                         + f" or {round(100 * model.EFFS[-1])} percentage points",
                          f"`survey` (credits: {assays.SURVEY_CREDITS})",
                          f"`inspect` (credits: {assays.INSPECT_CREDITS})",
                          f"1 credit per {assays.PERIODS_PER_CREDIT} weeks, "
@@ -842,23 +847,26 @@ class TestUntoldTwin(unittest.TestCase):
             self.assertEqual(told.replace(sentence, ""), untold)
             self.assertNotIn("held up", untold)
 
-    def test_hunchs_own_briefs_are_the_bytes_pilot_one_ran_on(self):
+    def test_hunchs_own_briefs_do_not_move_unnoticed(self):
         """Runs pair across the two scenarios, and with earlier runs of hunch,
-        only while the told brief does not move. The digest is of all 24 briefs
-        as they stood before the sentence became optional."""
+        only while the told brief does not move. The digest is of all 24 briefs.
+        It last moved when the briefs began to state the base rates and effect
+        sizes the reference assumes: runs made before that read a different
+        brief and do not pair with runs made after."""
         import hashlib
         seen = hashlib.sha256()
         for a, _ in self.pairs():
             seen.update(self.told.brief_for(a).encode())
         self.assertEqual(seen.hexdigest(),
-                         "04123459bbbcd1314722e2baceee36fc68b83ae659184ecd507eda3df81300f0")
+                         "bfb940ce934809b7cced93940c9225289fe826d80e39bcab383d18598eb5241c")
 
     def test_the_lab_does_not_tell_it_either(self):
         self.assertEqual(self.told.config["budget"], self.untold.config["budget"])
         world = self.untold.build_variant(self.untold.variants(None, None)[0])
         about = self.untold.assays_mod.COMMANDS["about"]({}, world, {"replicate": 1, "memo": {}})
         self.assertEqual(set(about), {"units", "factors", "premise", "unreliable", "unsettable",
-                                      "reading_error", "period", "incident", "trial_periods"})
+                                      "reading_error", "base_rates", "effects", "period",
+                                      "incident", "trial_periods"})
         self.assertNotIn(model.P_PREMISE, [v for v in about.values() if isinstance(v, float)])
 
     def test_the_arms_are_hunchs_own(self):

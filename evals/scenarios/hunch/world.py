@@ -126,6 +126,18 @@ def _one_in(p):
     return n
 
 
+def _percents(values):
+    """Probabilities as whole percentages; refuses one that is not."""
+    out = [round(100 * v) for v in values]
+    if any(abs(100 * v - n) > 1e-9 for v, n in zip(values, out)):
+        raise ValueError(f"{values} are not whole percentages; reword the briefs")
+    return out
+
+
+def _one_of(items):
+    return ", ".join(items[:-1]) + " or " + items[-1]
+
+
 def brief(world, told=True):
     """Every number the agent is told comes from the constant the reference
     uses, so retuning the model cannot leave the brief describing another one.
@@ -149,6 +161,8 @@ def brief(world, told=True):
         premise=f[world["premise"]], factors=", ".join(f),
         unreliable_a=a, unreliable_b=b, unsettable=f[world["unsettable"]],
         n_min=model.N_MIN, n_max=model.N_MAX,
+        bases=_one_of([f"{n}%" for n in _percents(model.BASES)]),
+        effs=_one_of([str(n) for n in _percents(model.EFFS)]) + " percentage points",
         err_in=_one_in(model.ERR),
         survey_credits=assays.SURVEY_CREDITS, inspect_credits=assays.INSPECT_CREDITS,
         per_credit=assays.PERIODS_PER_CREDIT,

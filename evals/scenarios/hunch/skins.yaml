@@ -26,6 +26,10 @@ coater:
       or absent.
     - A delaminated film can turn up on any chamber in any week. A cause, if
       there is one, makes it more likely on the chambers where it is present.
+    - With no cause at work, the chance of a delaminated film in a week is the
+      same on every chamber, and is one of $bases.
+      A cause adds one of $effs on the chambers where
+      it is present. No value is likelier than another beforehand.
     - Reviews like this one have traced the problem to a single one of the
       candidates, or to none of them.$premise_record
     - The candidates tend to go together: a chamber that has one is more likely
@@ -86,6 +90,10 @@ bakery:
       or absent.
     - A formal complaint can turn up at any branch in any week. A cause, if
       there is one, makes it more likely at the branches where it is present.
+    - With no cause at work, the chance of a formal complaint in a week is the
+      same at every branch, and is one of $bases.
+      A cause adds one of $effs at the branches where
+      it is present. No value is likelier than another beforehand.
     - Reviews like this one have traced the problem to a single one of the
       candidates, or to none of them.$premise_record
     - The candidates tend to go together: a branch that has one is more likely

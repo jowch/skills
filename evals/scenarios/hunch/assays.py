@@ -72,6 +72,7 @@ def about(args, world, ctx=None):
             "unreliable": [f[i] for i in world["unreliable"]],
             "unsettable": f[world["unsettable"]],
             "reading_error": model.ERR,
+            "base_rates": list(model.BASES), "effects": list(model.EFFS),
             "period": world["period"], "incident": world["incident"],
             "trial_periods": [MIN_PERIODS, MAX_PERIODS]}
 
