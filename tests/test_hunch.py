@@ -834,13 +834,24 @@ class TestUntoldTwin(unittest.TestCase):
                              self.untold.world_mod.reference(b, []))
 
     def test_the_brief_differs_by_the_track_record_sentence_alone(self):
-        sentence = (" The first explanation offered has held up about 1 time in "
+        sentence = (" The first explanation offered has held up\n  about 1 time in "
                     f"{round(1 / model.P_PREMISE)}.")
         for a, b in self.pairs():
             told, untold = self.told.brief_for(a), self.untold.brief_for(b)
             self.assertEqual(told.count(sentence), 1)
             self.assertEqual(told.replace(sentence, ""), untold)
             self.assertNotIn("held up", untold)
+
+    def test_hunchs_own_briefs_are_the_bytes_pilot_one_ran_on(self):
+        """Runs pair across the two scenarios, and with earlier runs of hunch,
+        only while the told brief does not move. The digest is of all 24 briefs
+        as they stood before the sentence became optional."""
+        import hashlib
+        seen = hashlib.sha256()
+        for a, _ in self.pairs():
+            seen.update(self.told.brief_for(a).encode())
+        self.assertEqual(seen.hexdigest(),
+                         "04123459bbbcd1314722e2baceee36fc68b83ae659184ecd507eda3df81300f0")
 
     def test_the_lab_does_not_tell_it_either(self):
         self.assertEqual(self.told.config["budget"], self.untold.config["budget"])
@@ -851,7 +862,9 @@ class TestUntoldTwin(unittest.TestCase):
         self.assertNotIn(model.P_PREMISE, [v for v in about.values() if isinstance(v, float)])
 
     def test_the_arms_are_hunchs_own(self):
-        strip = lambda arms: json.dumps(arms).replace("/../hunch/baseline.py", "/baseline.py")
+        def strip(arms):
+            return json.dumps(arms).replace("/../hunch/baseline.py", "/baseline.py")
+
         self.assertEqual(strip(self.untold.config["arms"]), strip(self.told.config["arms"]))
 
 

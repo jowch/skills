@@ -30,10 +30,6 @@ to hold. Scripted arms are marked `scripted: true` and run as they are.
 When the agent stops, the lab closes and it is handed a questionnaire it has
 not seen: a probability for each candidate cause, and the incident rate under
 setups it may never have tried. The answers are scored twice, with no model:
-[`scenarios/hunch-untold`](./scenarios/hunch-untold) is the same worlds with one
-sentence left out of the brief: the agent is not told how often the director's
-first explanation holds, and is still scored against the rate the generator
-uses. Run both to see what being told is worth.
 
 | score | what it measures |
 |---|---|
@@ -52,6 +48,19 @@ difference between the oracle and a survey-only posterior had a standard
 deviation of 0.76 nats scored against the truth and 0.44 in expectation, so
 the same standard error takes about a third of the worlds. Arms are compared
 on the expected scores.
+
+[`scenarios/hunch-untold`](./scenarios/hunch-untold) is the same worlds with one
+sentence left out of the brief: the agent is not told how often the director's
+first explanation holds. The reference still uses the generator's rate, which
+the agent was never given and cannot learn from one world. So there `regret`
+and `expected loss` are not reasoning alone: they include what the agent's own
+prior on a confident director cost it. `loss` against the truth keeps its
+meaning. The paired difference with `hunch` on the same world is what isolates
+that cost, and it is small unless the agent anchors: before any evidence it is
+0.05 nats for a forecast that ignores the director, 0.14 for one that puts 0.6
+on the director's pick and 0.51 for 0.8, and evidence shrinks all three. Twelve
+worlds resolve about 0.1 nats, so a null there does not show that being told
+is worth nothing.
 
 Regret is measured against an observer who knows the family's constants, which
 no agent does, so zero is not attainable: read it as a difference between
