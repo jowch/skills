@@ -101,6 +101,27 @@ Two things a real arm gets wrong on the first try, both found by running one:
 - `--allowed-tools` is variadic, so a prompt placed after it is swallowed as a
   tool name. Put the prompt first. The error reads "was read as a value of
   --allowed-tools, not as a prompt".
+- The agent inherits the caller's Claude Code configuration: connectors,
+  hooks, memory. Pass `--setting-sources project --strict-mcp-config` and an
+  explicit `--tools` list, and launch it through `sandbox.sh`, which empties
+  the environment. Ask a throwaway run what it can see.
+- Pin `--model` and `--effort` in the arm, so a result names what produced it.
+- A test that sweeps a sandboxed agent arm launches a real agent. Assert on the
+  arm instead.
+- A phase that continues a session reports that session's cost so far, not its
+  own. Adding the phases counts the first one twice.
+
+`evals/sandbox.sh <run_dir> <command...>` is a sandbox prefix that needs only
+root, `unshare` and `setpriv`. Its usage text says what it covers and which
+environment variables it keeps; `TestSandbox` in `tests/test_hunch.py` holds
+it to each line, where it can run. It does not restrict the network, and this
+repository is public, so each run's `network_flags` in `results.json` lists
+the shell commands that look like a fetch. Read a flagged run before believing
+it.
+
+With `--output-format stream-json --verbose` the agent's log carries its tool
+calls and a `result` line per phase; the runner turns those into each run's
+`usage` (cost, sessions, turns, tokens).
 
 A run that never reaches the lab is reported as `harness: the agent never
 reached the lab`, not scored as an agent that did nothing.

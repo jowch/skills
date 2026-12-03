@@ -21,6 +21,7 @@ against the truth and against what the run's own requests support.
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -99,11 +100,72 @@ def _launch(scenario, arm, key, run_dir, run_id, out, env):
            for c in list(arm.get("sandbox") or []) + list(arm[key])]
     try:
         proc = subprocess.run(
-            cmd, cwd=str(run_dir), stdout=out, stderr=subprocess.STDOUT,
+            cmd, cwd=str(run_dir), stdin=subprocess.DEVNULL, stdout=out,
+            stderr=subprocess.STDOUT,
             timeout=arm.get("timeout_s") or scenario.timeout, env=env)
         return proc.returncode, "ok"
     except subprocess.TimeoutExpired:
         return None, "timeout"
+
+
+NETWORK = re.compile(r"\b(curl|wget|git\s+clone|pip3?\s+install|github|https?://(?!127\.0\.0\.1))", re.I)
+
+
+def _events(log_path):
+    for line in Path(log_path).read_text(errors="replace").splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(event, dict):
+            yield event
+
+
+def agent_usage(log_path):
+    """What the agent's own CLI says the run cost, from the JSON `result` line
+    each phase prints. None when the agent printed none, as a scripted arm does
+    not.
+
+    Tokens and turns are per invocation, so they add. `total_cost_usd` is not:
+    a phase that continues a session reports that session's cost so far, so
+    the run's cost is the last figure of each session, summed over sessions.
+    A forecast phase that failed to continue starts a new session and is still
+    counted.
+    """
+    total = {"turns": 0, "input_tokens": 0, "output_tokens": 0,
+             "cache_read_tokens": 0, "cache_write_tokens": 0}
+    cost = {}
+    for event in _events(log_path):
+        if event.get("type") != "result":
+            continue
+        usage = event.get("usage") or {}
+        cost[event.get("session_id")] = event.get("total_cost_usd") or 0
+        total["turns"] += event.get("num_turns") or 0
+        total["input_tokens"] += usage.get("input_tokens") or 0
+        total["output_tokens"] += usage.get("output_tokens") or 0
+        total["cache_read_tokens"] += usage.get("cache_read_input_tokens") or 0
+        total["cache_write_tokens"] += usage.get("cache_creation_input_tokens") or 0
+    if not cost:
+        return None
+    return {"cost_usd": sum(cost.values()), "sessions": len(cost), **total}
+
+
+def network_flags(log_path):
+    """Shell commands in the agent's log that look like a reach for the
+    network. The sandbox does not close it, and a public checkout holds the
+    world's source and seed, so a flagged run has to be read before it is
+    believed. The lab's own address is not flagged."""
+    flags = []
+    for event in _events(log_path):
+        content = (event.get("message") or {}).get("content")
+        if event.get("type") != "assistant" or not isinstance(content, list):
+            continue
+        for block in content:
+            if isinstance(block, dict) and block.get("type") == "tool_use":
+                command = str((block.get("input") or {}).get("command") or "")
+                if NETWORK.search(command):
+                    flags.append(command[:200])
+    return flags
 
 
 def score_forecast(scenario, world, records, path):
@@ -186,6 +248,8 @@ def run_one(scenario, arm, run_id, out_dir, skills_root=None, world=None, env=No
         "returncode": returncode, "elapsed_s": elapsed, "dir": str(run_dir),
         "log": str(log_path), "metrics": m, "checks": checks,
         "deliverables_missing": missing,
+        "usage": agent_usage(log_dir / f"{run_id}.agent.log"),
+        "network_flags": network_flags(log_dir / f"{run_id}.agent.log"),
     }
     if scenario.forecast:
         v = variant or {}

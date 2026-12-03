@@ -13,6 +13,9 @@ import copy
 import importlib.util
 import json
 import math
+import os
+import shutil
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -752,12 +755,140 @@ class TestThroughTheHarness(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("PASS\tgate", r.stdout)
 
-    def test_real_agent_arms_are_refused_without_a_sandbox(self):
+    def test_real_agent_arms_ship_sandboxed_and_are_refused_without_it(self):
+        """Checked on the arm, never by sweeping it: a sweep of a sandboxed
+        agent arm launches a real agent and spends money."""
         from evals.lib import runner
         from evals.lib.scenario import ScenarioError
-        with self.assertRaises(ScenarioError):
-            runner.sweep(self.scenario, arms=["bare"], worlds=1)
+        for name in ("bare", "with-skills", "placebo"):
+            arm = self.scenario.arm(name)
+            self.assertIn("sandbox.sh", arm["sandbox"][1])
+            self.assertIn("--model claude-opus-5-5", arm["command"][-1])
+            self.assertEqual(arm["command"][-1].split("--model")[1],
+                             arm["forecast"][-1].split("--model")[1])
+            bare = {k: v for k, v in arm.items() if k != "sandbox"}
+            with self.assertRaises(ScenarioError):
+                runner.require_sandbox(self.scenario, bare)
 
+    def test_a_continued_session_reports_cumulative_cost_and_is_counted_once(self):
+        import tempfile
+        from evals.lib import runner
+
+        def result(session, cost):
+            return json.dumps({"type": "result", "session_id": session,
+                               "total_cost_usd": cost, "num_turns": 3,
+                               "usage": {"input_tokens": 1, "output_tokens": 10,
+                                         "cache_read_input_tokens": 100,
+                                         "cache_creation_input_tokens": 20}})
+        tokens = {"turns": 6, "input_tokens": 2, "output_tokens": 20,
+                  "cache_read_tokens": 200, "cache_write_tokens": 40}
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "a.log"
+            log.write_text(f"not json\n{result('s1', 0.5)}\n[1]\n{result('s1', 0.6)}\n")
+            self.assertEqual(runner.agent_usage(log),
+                             {"cost_usd": 0.6, "sessions": 1, **tokens})
+            log.write_text(f"{result('s1', 0.5)}\n{result('s2', 0.25)}\n")
+            self.assertEqual(runner.agent_usage(log),
+                             {"cost_usd": 0.75, "sessions": 2, **tokens})
+            log.write_text("plain output\n")
+            self.assertIsNone(runner.agent_usage(log))
+
+    def test_commands_that_reach_for_the_network_are_flagged(self):
+        import tempfile
+        from evals.lib import runner
+
+        def bash(command):
+            return json.dumps({"type": "assistant", "message": {"content": [
+                {"type": "tool_use", "name": "Bash", "input": {"command": command}}]}})
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "a.log"
+            log.write_text("\n".join(map(bash, [
+                "./lab.sh survey '{}'", "curl -s http://127.0.0.1:8123",
+                "git clone https://example.org/x", "python3 fit.py",
+                "python3 -c 'import urllib.request as u; u.urlopen(\"http://127.0.0.1:1\")'",
+                "pip install scipy"])))
+            self.assertEqual(runner.network_flags(log), [
+                "curl -s http://127.0.0.1:8123", "git clone https://example.org/x",
+                "pip install scipy"])
+
+
+@unittest.skipUnless(os.geteuid() == 0 and shutil.which("unshare") and shutil.which("setpriv"),
+                     "the sandbox needs root, unshare and setpriv")
+class TestSandbox(unittest.TestCase):
+    """Each promise in sandbox.sh's usage text, made of a shell probe."""
+
+    @classmethod
+    def setUpClass(cls):
+        import tempfile
+        cls.tmp = tempfile.TemporaryDirectory(dir="/var/tmp")
+        cls.out = Path(cls.tmp.name) / "out"
+        cls.run_dir = cls.out / "work" / "arm" / "r1"
+        cls.run_dir.mkdir(parents=True)
+        (cls.out / "logs").mkdir()
+        (cls.out / "logs" / "other.jsonl").write_text("another run")
+        cls.leftover = Path("/tmp") / f"sandbox-leftover-{os.getpid()}"
+        cls.leftover.write_text("from an earlier run")
+        probe = """
+            echo "cwd=$(pwd)"
+            echo "repo=$(ls -A "$1" | wc -l)"
+            echo "out=$(ls -A "$2" | wc -l)"
+            echo "tmp=$(ls -A /tmp | wc -l)"
+            echo "mnt=$(ls -A /mnt 2>/dev/null | wc -l)"
+            echo "sessions=$(ls -A "$HOME/.claude/projects" | wc -l)"
+            grep CapBnd /proc/self/status | tr -d "\t"
+            umount "$1" 2>/dev/null && echo "uncovered"
+            echo note > /tmp/scratch && echo "tmp-writable"
+            echo kept > "$HOME/.claude/projects/session"
+            echo mine > here
+        """
+        env = {**os.environ, "CLAUDE_CODE_SESSION_ID": "leak", "EVALS_SECRET": "leak",
+               "LAB_URL": "http://127.0.0.1:1", "EVALS_ALLOWED": "yes",
+               "EVALS_ENV_KEEP": "EVALS_ALLOWED", "ANTHROPIC_BASE_URL": "http://x"}
+        sandbox = str(ROOT / "evals" / "sandbox.sh")
+        cls.probe = subprocess.run(
+            [sandbox, str(cls.run_dir), "bash", "--noprofile", "--norc", "-c", probe, "probe",
+             str(ROOT), str(cls.out)], capture_output=True, text=True, env=env)
+        cls.env = subprocess.run([sandbox, str(cls.run_dir), "env"],
+                                 capture_output=True, text=True, env=env)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.leftover.unlink()
+        cls.tmp.cleanup()
+
+    def test_the_run_directory_is_the_whole_visible_world(self):
+        self.assertEqual(self.probe.returncode, 0, self.probe.stderr)
+        lines = self.probe.stdout.split()
+        for want in ("cwd=/run/evalrun", "repo=0", "out=0", "tmp=0", "mnt=0", "sessions=0",
+                     "tmp-writable"):
+            self.assertIn(want, lines)
+        self.assertEqual((self.run_dir / "here").read_text(), "mine\n")
+        self.assertTrue(self.leftover.exists())
+        self.assertFalse(Path("/tmp/scratch").exists())
+
+    def test_capabilities_are_gone_so_a_cover_cannot_be_lifted(self):
+        self.assertIn("CapBnd:0000000000000000", self.probe.stdout)
+        self.assertNotIn("uncovered", self.probe.stdout)
+
+    def test_sessions_are_kept_in_the_run_directory_for_the_next_phase(self):
+        self.assertEqual((self.run_dir / ".sessions" / "session").read_text(), "kept\n")
+
+    def test_only_the_keep_list_reaches_the_command(self):
+        names = {line.split("=", 1)[0] for line in self.env.stdout.splitlines()}
+        self.assertLessEqual({"PATH", "HOME", "LAB_URL", "EVALS_ALLOWED", "ANTHROPIC_BASE_URL"},
+                             names)
+        allowed = {"PATH", "HOME", "LANG", "LC_ALL", "TERM", "TZ", "USER", "LAB_URL",
+                   "SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS",
+                   "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE", "EVALS_ALLOWED"}
+        extra = {n for n in names - allowed
+                 if not n.startswith("ANTHROPIC_") and not n.lower().endswith("_proxy")}
+        self.assertEqual(extra, set())
+
+    def test_a_directory_the_runner_did_not_lay_out_is_refused(self):
+        r = subprocess.run([str(ROOT / "evals" / "sandbox.sh"), str(self.out), "true"],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("is not <out>/work/<arm>/<run_id>", r.stderr)
 
 if __name__ == "__main__":
     unittest.main()
