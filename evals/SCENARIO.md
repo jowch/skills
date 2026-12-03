@@ -238,9 +238,10 @@ What has to hold, and the test that holds it in `tests/test_hunch.py`:
   likelihood read the same constants. Calibration is tested by simulation over
   3000 worlds, and the level prior against the generator's own draws. A wrong
   reference makes every regret wrong, so this is the test to write first.
-- **The hypothesis space is small enough to enumerate.** `hunch` has 52
-  hypotheses and 16 level vectors per unit. That is the price of an exact
-  reference, and it rules out worlds whose posterior needs sampling.
+- **The hypothesis space is small enough to enumerate.** `hunch` has 629
+  hypotheses (a grid of base rates and effects for each driver) and 16 level
+  vectors per unit. That is the price of an exact reference, and it rules out
+  worlds whose posterior needs sampling.
 - **Nothing public depends on the answer.** Structure, hidden parameters and
   history come from three separate seeded streams; a test swaps the hidden draw
   and asserts the brief, the questions and the survey readings do not move.
@@ -252,10 +253,10 @@ What has to hold, and the test that holds it in `tests/test_hunch.py`:
 - **The evidence stays short.** Measure the reference after the survey alone
   and after the oracle's whole budget. The first draft of `hunch` let the
   survey move driver loss from 1.56 to 0.26 and the oracle to the clip floor.
-  With the shipped constants the generator averages about 1.1 and 0.4, and
+  With the shipped constants the generator averages about 1.3 and 0.6, and
   the oracle's top candidate is below 0.9 in about half of worlds. (The twelve
-  shipped worlds are easier than that average: 0.91 and 0.33.) A world the
-  survey settles measures reading.
+  shipped worlds are a little easier than that average: 1.06 and 0.47.) A
+  world the survey settles measures reading.
 - **The seed is chosen on public make-up, never on a score.** `hunch` uses
   20261205 because it is the first seed from 20261202 whose twelve worlds look
   like the generator's long-run mix: premise right in 4, no driver in 2, driver
@@ -269,6 +270,14 @@ What has to hold, and the test that holds it in `tests/test_hunch.py`:
   assumptions the agent was never given is not a fair score. Every number in a
   brief is a placeholder filled from the constant the reference uses; a test
   fails on a digit typed into a brief.
+- **Where the brief is silent, the reference is wide, not the brief longer.**
+  Nobody is told how big an effect can be, so `hunch` does not say. Its
+  reference spreads a flat prior over base rates from 5% to 45% and effects
+  from 5 to 25 points, and the generator draws from the same grid, so the
+  posterior stays exact. The first version drew from four base rates and three
+  effects and kept them from the agent: the reference was then near certain on
+  evidence a careful analyst would call strong, and the difference was charged
+  to the agent as regret. `hunch-untold` is the one deliberate exception.
 - **Compare arms on the expected scores.** With an exact reference, the loss a
   forecast should expect is computable (`expected loss` = acquisition +
   regret), so the single draw of the truth adds only noise. `reference` must

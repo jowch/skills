@@ -13,7 +13,9 @@ likelihood while the generator keeps the real one.
     P_PREMISE   chance the brief's premise names the real driver
     ERR         chance one reading of an unreliable factor is wrong
     AGREE       chance a factor's level equals its unit's latent type
-    BASES, EFFS base incident rates, and what the driver adds
+    BASES, EFFS base incident rates, and what the driver adds: wide grids,
+                because the brief says nothing about either and the reference
+                may assume only what the brief says
     N_MIN..MAX  periods of history per unit, inclusive
     LEVELS      the 16 level vectors a unit can have
 """
@@ -29,8 +31,9 @@ U = 12
 P_PREMISE = 1 / 3
 ERR = 0.2
 AGREE = 0.8
-BASES = (0.15, 0.20, 0.25, 0.30)
-EFFS = (0.10, 0.15, 0.20)
+STEP = 0.025
+BASES = tuple(round(0.05 + STEP * i, 3) for i in range(17))
+EFFS = tuple(round(0.05 + STEP * i, 3) for i in range(9))
 N_MIN, N_MAX = 4, 16
 
 LEVELS = list(itertools.product((0, 1), repeat=F))
@@ -43,7 +46,8 @@ def stable_seed(*parts):
 
 
 def hypotheses():
-    """Every (driver, base, eff). Driver None carries eff 0.0: 4 + 48 = 52."""
+    """Every (driver, base, eff). Driver None carries eff 0.0, so there are
+    len(BASES) hypotheses without a driver and F * len(BASES) * len(EFFS) with."""
     return ([(None, b, 0.0) for b in BASES]
             + [(d, b, e) for d in range(F) for b in BASES for e in EFFS])
 

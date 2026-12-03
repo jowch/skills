@@ -45,8 +45,8 @@ into posterior variance plus squared distance from the posterior mean. Because
 the reference is exact, the expected loss needs no draw of the truth, which is
 what makes a small sweep worth running: on 600 simulated worlds the paired
 difference between the oracle and a survey-only posterior had a standard
-deviation of 0.76 nats scored against the truth and 0.44 in expectation, so
-the same standard error takes about a third of the worlds. Arms are compared
+deviation of 0.88 nats scored against the truth and 0.55 in expectation, so
+the same standard error takes about two fifths of the worlds. Arms are compared
 on the expected scores.
 
 [`scenarios/hunch-untold`](./scenarios/hunch-untold) is the same worlds with one

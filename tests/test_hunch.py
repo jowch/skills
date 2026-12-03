@@ -81,7 +81,8 @@ def setup_for(world, x):
 
 class TestModel(unittest.TestCase):
     def test_prior(self):
-        self.assertEqual(len(model.hypotheses()), 52)
+        self.assertEqual(len(model.hypotheses()),
+                         len(model.BASES) * (1 + model.F * len(model.EFFS)))
         for g in range(model.F):
             p = model.prior(g)
             self.assertAlmostEqual(p.sum(), 1.0, places=12)
@@ -226,7 +227,7 @@ class TestModel(unittest.TestCase):
             model.ERR = saved
         real = model.prior
         try:
-            model.prior = lambda g: np.full(52, 1 / 52)
+            model.prior = lambda g: np.full(len(model.hypotheses()), 1 / len(model.hypotheses()))
             self.assertNotEqual(self.calibration_failures(), [], "flat prior")
         finally:
             model.prior = real
@@ -845,7 +846,9 @@ class TestUntoldTwin(unittest.TestCase):
     def test_hunchs_own_briefs_are_the_bytes_pilot_one_ran_on(self):
         """Runs pair across the two scenarios, and with earlier runs of hunch,
         only while the told brief does not move. The digest is of all 24 briefs
-        as they stood before the sentence became optional."""
+        as they stood before the sentence became optional. The brief is not the
+        whole of it: the hidden rates were redrawn when the model's grids were
+        widened, so runs from before that met other worlds under these briefs."""
         import hashlib
         seen = hashlib.sha256()
         for a, _ in self.pairs():
