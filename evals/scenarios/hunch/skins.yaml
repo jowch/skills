@@ -1,5 +1,6 @@
 
 coater:
+  premise_record: " The first explanation offered has held up\n  about 1 time in $premise_in."
   unit: chamber
   units: [chamber-01, chamber-02, chamber-03, chamber-04, chamber-05, chamber-06,
           chamber-07, chamber-08, chamber-09, chamber-10, chamber-11, chamber-12]
@@ -26,8 +27,7 @@ coater:
     - A delaminated film can turn up on any chamber in any week. A cause, if
       there is one, makes it more likely on the chambers where it is present.
     - Reviews like this one have traced the problem to a single one of the
-      candidates, or to none of them. The first explanation offered has held up
-      about 1 time in $premise_in.
+      candidates, or to none of them.$premise_record
     - The candidates tend to go together: a chamber that has one is more likely
       to have the others.
     - There is no reliable record of $unreliable_a or $unreliable_b. Any reading
@@ -60,6 +60,7 @@ coater:
     look for it or read it.
 
 bakery:
+  premise_record: " The first explanation offered has held up\n  about 1 time in $premise_in."
   unit: branch
   units: [branch-01, branch-02, branch-03, branch-04, branch-05, branch-06,
           branch-07, branch-08, branch-09, branch-10, branch-11, branch-12]
@@ -86,8 +87,7 @@ bakery:
     - A formal complaint can turn up at any branch in any week. A cause, if
       there is one, makes it more likely at the branches where it is present.
     - Reviews like this one have traced the problem to a single one of the
-      candidates, or to none of them. The first explanation offered has held up
-      about 1 time in $premise_in.
+      candidates, or to none of them.$premise_record
     - The candidates tend to go together: a branch that has one is more likely
       to have the others.
     - There is no reliable record of $unreliable_a or $unreliable_b. Any reading
