@@ -30,6 +30,10 @@ to hold. Scripted arms are marked `scripted: true` and run as they are.
 When the agent stops, the lab closes and it is handed a questionnaire it has
 not seen: a probability for each candidate cause, and the incident rate under
 setups it may never have tried. The answers are scored twice, with no model:
+[`scenarios/hunch-untold`](./scenarios/hunch-untold) is the same worlds with one
+sentence left out of the brief: the agent is not told how often the director's
+first explanation holds, and is still scored against the rate the generator
+uses. Run both to see what being told is worth.
 
 | score | what it measures |
 |---|---|

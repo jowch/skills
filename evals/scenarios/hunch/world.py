@@ -126,21 +126,30 @@ def _one_in(p):
     return n
 
 
-def brief(world):
+def brief(world, told=True):
     """Every number the agent is told comes from the constant the reference
     uses, so retuning the model cannot leave the brief describing another one.
 
     A skin's brief is a template over the names and numbers substituted below.
     Skins list `factors` in a fixed order and each world permutes them, so no
     name is tied to a structural role. A test fails on a digit typed into a
-    brief, and on two skins whose briefs differ in anything but vocabulary."""
+    brief, and on two skins whose briefs differ in anything but vocabulary.
+
+    `told=False` leaves out one sentence, how often a first explanation has
+    held up, and nothing else. The world and the reference do not change: an
+    agent that is not told is still scored against the rate the generator uses.
+    """
     f = world["factors"]
     a, b = (f[i] for i in world["unreliable"])
-    return string.Template(SKINS[world["skin"]]["brief"]).substitute(
+    skin = SKINS[world["skin"]]
+    record = string.Template(skin["premise_record"]).substitute(
+        premise_in=_one_in(model.P_PREMISE)) if told else ""
+    return string.Template(skin["brief"]).substitute(
+        premise_record=record,
         premise=f[world["premise"]], factors=", ".join(f),
         unreliable_a=a, unreliable_b=b, unsettable=f[world["unsettable"]],
         n_min=model.N_MIN, n_max=model.N_MAX,
-        premise_in=_one_in(model.P_PREMISE), err_in=_one_in(model.ERR),
+        err_in=_one_in(model.ERR),
         survey_credits=assays.SURVEY_CREDITS, inspect_credits=assays.INSPECT_CREDITS,
         per_credit=assays.PERIODS_PER_CREDIT,
         min_periods=assays.MIN_PERIODS, max_periods=assays.MAX_PERIODS)
