@@ -19,4 +19,4 @@ Tell the user what a run found so they get the finding on the first read.
 - Put the verb right after its subject.
 - Use the past tense for what was done and found, and the present tense for established facts.
 
-This is the target: "The expression difference came from the sequencing run, not the treatment. Library size varies between runs, and all treated samples were sequenced in one run. When we compared treated and control samples within each run, the target genes changed by less than 5%."
+This is the target: "The expression difference came from the sequencing run, not the treatment. Each sequencing run has its own batch effect, and all treated samples were sequenced in one run. When we compared treated and control samples within each run, the target genes changed by less than 5%."
