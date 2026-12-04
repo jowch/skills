@@ -17,6 +17,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import yaml
+
 ROOT = Path(__file__).resolve().parent.parent
 SKILLS = ROOT / "skills"
 AUDIT = SKILLS / "verification-strategy" / "scripts" / "verify_audit.py"
@@ -807,6 +809,18 @@ class TestSkillMetadata(unittest.TestCase):
 
     def skill_dirs(self):
         return sorted(p for p in SKILLS.iterdir() if p.is_dir())
+
+    def test_every_skill_a_scenario_arm_names_exists(self):
+        named = 0
+        for spec in sorted((ROOT / "evals" / "scenarios").glob("*/scenario.yaml")):
+            for arm in yaml.safe_load(spec.read_text()).get("arms") or []:
+                for name in arm.get("skills") or []:
+                    named += 1
+                    with self.subTest(scenario=spec.parent.name, skill=name):
+                        self.assertTrue((SKILLS / name / "SKILL.md").is_file(),
+                                        f"{spec.parent.name} arm {arm.get('name')!r} "
+                                        f"names skill {name!r}, which skills/ lacks")
+        self.assertGreater(named, 0, "no scenario arm names a skill; the test is vacuous")
 
     def test_at_least_one_skill(self):
         self.assertTrue(self.skill_dirs())
