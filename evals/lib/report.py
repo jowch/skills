@@ -51,6 +51,10 @@ def _forecast_score(r, score):
     return None if "error" in r["forecast"] else r["forecast"].get(score)
 
 
+def _process_score(r, score):
+    return (r.get("process") or {}).get(score)
+
+
 def per_world(runs, arm, base, score, get=_forecast_score):
     """{world: mean of (arm - base) on `score`}, and how many variants were
     dropped.
@@ -201,6 +205,23 @@ def forecast_section(runs):
     return lines + conditions_section(runs, paired_scores)
 
 
+def process_section(runs):
+    """What a scenario's world counts from each run's requests (`process` in
+    world.py): the mean by arm, then the condition effects on each count."""
+    keys = []
+    for r in runs:
+        keys += [k for k in r["process"] if k not in keys]
+    labels = []
+    for r in runs:
+        if _arm(r) not in labels:
+            labels.append(_arm(r))
+    rows = [[a] + [f"{_mean([r['process'][k] for r in runs if _arm(r) == a]):.2f}"
+                   for k in keys] for a in labels]
+    return (["## Process", "", "Counted from each run's requests by the scenario. "
+             "Mean by arm:", "", table(rows, ["arm"] + keys), ""]
+            + conditions_section(runs, keys, _process_score))
+
+
 def render(payload):
     runs = payload["runs"]
     probes = _probe_names(runs)
@@ -221,6 +242,8 @@ def render(payload):
 
     if any("forecast" in r for r in runs):
         lines += forecast_section([r for r in runs if "forecast" in r])
+    if any(r.get("process") for r in runs):
+        lines += process_section([r for r in runs if r.get("process")])
 
     ids = []
     for r in runs:

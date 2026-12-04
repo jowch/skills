@@ -177,6 +177,8 @@ def cmd_score(a):
             world = s.build_variant({"seed": r["world_seed"], "skin": r["skin"]})
             r["forecast"] = runner.score_forecast(
                 s, world, metrics_mod.read_log(r["log"]), r["forecast_file"])
+            if hasattr(s.world_mod, "process"):
+                r["process"] = s.world_mod.process(world, metrics_mod.read_log(r["log"]))
     (Path(a.out_dir) / "results.json").write_text(json.dumps(payload, indent=2, default=str))
     print(report_mod.render(payload))
     return 0
