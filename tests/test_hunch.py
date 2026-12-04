@@ -689,11 +689,12 @@ class TestBaselines(unittest.TestCase):
         self.assertEqual(cfg["budget"], {"credits": 40, "days": 1000})
         self.assertEqual(cfg["worlds"], 12)
         arms = {a["name"]: a for a in cfg["arms"]}
-        self.assertEqual(list(arms), ["truster", "oracle", "bare", "with-skills", "placebo"])
+        self.assertEqual(list(arms), ["truster", "oracle", "bare", "with-skills",
+                                      "with-skills-unprompted", "placebo"])
         for name in ("truster", "oracle"):
             self.assertTrue(arms[name]["scripted"])
             self.assertEqual(arms[name]["forecast"], arms[name]["command"] + ["--forecast"])
-        for name in ("bare", "with-skills", "placebo"):
+        for name in ("bare", "with-skills", "with-skills-unprompted", "placebo"):
             self.assertIn("--continue", arms[name]["forecast"][-1])
             self.assertNotIn("scripted", arms[name])
         self.assertEqual(cfg["gate"]["floor"], "truster")
