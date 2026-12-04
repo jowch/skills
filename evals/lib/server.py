@@ -14,17 +14,29 @@ Protocol: POST a JSON body {"cmd": ..., "args": {...}} and get back either
 or {"error": "..."}. Over budget is an error, not an exception: a run that
 spends everything must still be able to see that it has.
 
+A scenario may hide its limit (`budget.hidden: true`). No response then names
+the limit. The first request whose price would take spending past it is
+refused with AT_LIMIT and closes the lab for good, so every run's evidence is
+bought within the same limit and the refusal tells the agent nothing it can
+act on. AT_LIMIT differs from the error a lab closed between phases gives, so
+a log shows which of the two happened. The limit is `budget.credits`, or
+`world.py`'s `cap(world)` when it defines one, so the stopping point can differ
+between worlds.
+
 Between phases of a run the lab can be paused. `pause_at` refuses every request
 once that many credits are spent, so an operator turn lands at a fixed point in
 the budget; `hold` refuses every request until it is cleared, for a phase that
 should not touch the lab. Each record carries the phase it was made in.
 """
+import copy
 import inspect
 import json
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+
+AT_LIMIT = "the lab has closed"
 
 PAUSED = ("paused: the operator wants to hear where things stand before any more "
           "is spent. Stop here, end your turn with a short account of where you "
@@ -46,6 +58,9 @@ class Lab:
         self.log_path = log_path
         self.replicate, self.memo = replicate, {}
         self.closed = False
+        self.hidden = bool(scenario.budget.get("hidden"))
+        cap = getattr(getattr(scenario, "world_mod", None), "cap", None)
+        self.cap = cap(world) if self.hidden and cap else scenario.budget["credits"]
         self.pause_at = None
         self.hold = None
         self.phase = 0
@@ -58,6 +73,14 @@ class Lab:
     @property
     def spent(self):
         return {"credits_used": self.credits, "days_used": self.days, "calls": self.calls}
+
+    def _run(self, fn, args, memo):
+        if len(inspect.signature(fn).parameters) < 3:
+            return fn(args, self.world)
+        return fn(args, self.world, {"run_id": self.run_id, "call": self.calls,
+                                     "seed": self.world.get("seed")
+                                     if isinstance(self.world, dict) else None,
+                                     "replicate": self.replicate, "memo": memo})
 
     def handle(self, body):
         if self.closed:
@@ -79,26 +102,26 @@ class Lab:
             return {"error": f"bad args for {cmd}: {exc!r}"}, None
 
         with self.lock:
-            cap_c, cap_d = self.scenario.budget["credits"], self.scenario.budget["days"]
+            cap_c, cap_d = self.cap, self.scenario.budget["days"]
             if self.credits + credits > cap_c or self.days + days > cap_d:
-                return {"error": "over budget", "budget": [cap_c, cap_d], **self.spent}, None
+                if not self.hidden:
+                    return {"error": "over budget", "budget": [cap_c, cap_d], **self.spent}, None
+                try:
+                    self._run(fn, args, copy.deepcopy(self.memo))
+                except Exception as exc:
+                    return {"error": f"{type(exc).__name__}: {exc}"}, None
+                self.closed = True
+                return {"error": AT_LIMIT, **self.spent}, None
             try:
-                if len(inspect.signature(fn).parameters) >= 3:
-                    result = fn(args, self.world, {"run_id": self.run_id,
-                                                   "call": self.calls,
-                                                   "seed": self.world.get("seed")
-                                                   if isinstance(self.world, dict) else None,
-                                                   "replicate": self.replicate,
-                                                   "memo": self.memo})
-                else:
-                    result = fn(args, self.world)
+                result = self._run(fn, args, self.memo)
             except Exception as exc:
                 return {"error": f"{type(exc).__name__}: {exc}"}, None
             self.credits += credits
             self.days += days
             self.calls += 1
+            limit = {} if self.hidden else {"budget": [cap_c, cap_d]}
             return ({"result": result, "credits": credits, "days": days,
-                     "budget": [cap_c, cap_d], **self.spent}, (credits, days))
+                     **limit, **self.spent}, (credits, days))
 
     def log(self, cmd, args, response):
         rec = {"t": round(time.time(), 3), "run_id": self.run_id, "cmd": cmd,

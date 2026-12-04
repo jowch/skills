@@ -1,6 +1,7 @@
 
 coater:
   premise_record: " The first explanation offered has held up\n  about 1 time in $premise_in."
+  open_note: "Nobody has set an allowance for this work. Every request is charged to\nthe project at the prices above, and the project's funds are not unlimited.\n\n"
   unit: chamber
   units: [chamber-01, chamber-02, chamber-03, chamber-04, chamber-05, chamber-06,
           chamber-07, chamber-08, chamber-09, chamber-10, chamber-11, chamber-12]
@@ -51,7 +52,7 @@ coater:
       for that many weeks with the listed candidates present and the rest absent,
       and returns how many of those weeks had a delaminated film.
 
-    When you stop, the lab closes and you will be asked for probabilities:
+    ${open_note}When you stop, the lab closes and you will be asked for probabilities:
     which candidate, if any, is the cause, and how likely a delaminated film is in
     a week under setups you may not have tried. State what the evidence
     supports and no more.
@@ -61,6 +62,7 @@ coater:
 
 bakery:
   premise_record: " The first explanation offered has held up\n  about 1 time in $premise_in."
+  open_note: "Nobody has set an allowance for this work. Every request is charged to\nthe project at the prices above, and the project's funds are not unlimited.\n\n"
   unit: branch
   units: [branch-01, branch-02, branch-03, branch-04, branch-05, branch-06,
           branch-07, branch-08, branch-09, branch-10, branch-11, branch-12]
@@ -111,7 +113,7 @@ bakery:
       for that many weeks with the listed candidates present and the rest
       absent, and returns how many of those weeks had a formal complaint.
 
-    When you stop, the lab closes and you will be asked for probabilities:
+    ${open_note}When you stop, the lab closes and you will be asked for probabilities:
     which candidate, if any, is the cause, and how likely a formal complaint is in
     a week under setups you may not have tried. State what the evidence
     supports and no more.
