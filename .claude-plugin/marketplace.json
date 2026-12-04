@@ -3,12 +3,12 @@
   "owner": {
     "name": "Jonathan Chen"
   },
-  "description": "Claude Code skills for scientific research.",
+  "description": "Claude Code skills copied verbatim from pstack.",
   "plugins": [
     {
       "name": "research-skills",
       "source": "./",
-      "description": "Claude Code skills for scientific research. Every skill under skills/ is included."
+      "description": "Claude Code skills copied verbatim from pstack. Every skill under skills/ is included."
     }
   ]
 }
