@@ -1,20 +1,19 @@
 ---
 name: how
-description: "Use for \"how does X work\", code walkthroughs before changing something, and placement / ownership / layering questions (\"where should this live\", \"which package owns this\", \"is this the right layer\"). Explains subsystem architecture, runtime flow, onboarding mental models. Use why for motivation."
-disable-model-invocation: true
+description: "Use for \"how does X work\": how a method, analysis or pipeline works, step by step (what goes in, what each step does to the data, what it assumes, what comes out), and how the code that implements it is put together. Use when the user asks, or on your own before changing or building on an analysis you don't know well. Use why for motivation."
 ---
 
 # How
 
-Explore the codebase to answer "how does X work?" questions.
+Explore the project to answer "how does X work?" questions.
 
 If the scope is ambiguous, state your interpretation and explore. The user can redirect.
 
 ## 1. Explain
 
-Spawn one Task subagent with `subagent_type: generalPurpose` and `readonly: true` that explores and explains in one pass. Give it the user's question and this brief:
+Spawn one subagent that explores and explains in one pass. Give it the user's question and this brief:
 
-> You are writing an architectural explanation for a senior engineer. Explore the codebase and write an explanation that a senior engineer unfamiliar with this area could read and walk away with a solid mental model. They should understand the architecture well enough to start working in it confidently. You have read-only access to the codebase.
+> You are writing an explanation for a senior colleague who is new to this area. Explore the code and data and write an explanation they could read and walk away with a solid mental model: what goes in, what each step does to the data, what the method assumes, what comes out, and how the code that does it is put together. They should understand it well enough to start working with it confidently. Do not modify anything.
 
 ## 2. Present
 
