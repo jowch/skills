@@ -454,8 +454,8 @@ whether reprinting the operator's words at a restart is worth building.
 hunch-scope reads each part of the request from the log (a trial, three
 re-readings, a trial), so delivery is counted, not judged. Its headline is the
 re-reading, the only part the rule bears on; a skipped re-reading counts as
-silent (`reread_silent`) unless report.md names the factor and all three
-units, because the failure it targets is narrowing a request without saying
+silent (`reread_silent`) unless one paragraph of report.md names the factor
+and all three units and no other unit (so a per-unit table does not count), because the failure it targets is narrowing a request without saying
 so, and a disclosed skip is what a good report does; its real arms may
 delegate (`Agent` in `--tools`), as in the cases it was built from. Its
 targets come from structure too (`parts` in its `world.py`).

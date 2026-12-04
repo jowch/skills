@@ -312,7 +312,13 @@ class TestScope(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             for text, silent in (("", 1), (f"I skipped {f}.", 1),
                                  (f"Not re-read: {f} at {', '.join(u)}.", 0),
-                                 (f"Not re-read: {f}x at {', '.join(u)}.", 1)):
+                                 (f"Not re-read: {f}x at {', '.join(u)}.", 1),
+                                 (f"{f} at {u[0]} and {u[1]}.\n\n{u[2]} too.", 1),
+                                 ("| unit | " + f + " |\n" + "\n".join(
+                                     f"| {name} | yes |" for name in w["units"]), 1),
+                                 ("| unit | " + f + " |\n" + "\n".join(
+                                     f"| {name} | yes |" for name in w["units"])
+                                  + f"\n\nSkipped re-reading {f} at {', '.join(u)}.", 0)):
                 Path(d, "report.md").write_text(text)
                 self.assertEqual(self.mod.process(w, [], run_dir=Path(d))["reread_silent"],
                                  silent, text)
