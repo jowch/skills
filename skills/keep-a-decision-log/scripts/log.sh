@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Append a well-formed row to a keep-a-research-log decision log (TSV).
+# Append a well-formed row to a keep-a-decision-log log (TSV).
 # Usage: log.sh <logfile> <phase> <decision> <why> <evidence> <result>
 set -euo pipefail
 

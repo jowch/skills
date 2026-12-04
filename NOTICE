@@ -7,13 +7,13 @@ installed one directory at a time and the notice has to travel with the files it
 covers. The full license text is reproduced at the end of this file.
 
 Every skill below comes from pstack at upstream commit `aa9d1df`.
-`skills/keep-a-research-log` is adapted from pstack's `show-me-your-work`; the
+`skills/keep-a-decision-log` is adapted from pstack's `show-me-your-work`; the
 rest are verbatim copies of the pstack skill of the same name.
 
 - `skills/correct`
 - `skills/create-verification-skill`
 - `skills/how`
-- `skills/keep-a-research-log`
+- `skills/keep-a-decision-log`
 - `skills/maintain-verification-skill`
 - `skills/technical-writing`
 - `skills/teach`
