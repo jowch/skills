@@ -19,7 +19,7 @@ Scope each rule to what the evidence shows, not to the words of the remark. "Don
 
 ## Find the mistake classes
 
-First, read recent commits, reverts, review comments, superseded rows in `decisions.tsv`, `CLAUDE.md`, and comments that explain workarounds. Group the mistakes into classes. A class counts once it has happened twice.
+First, read recent commits, reverts, review comments, superseded rows in the decision log (`decisions.tsv`, see **keep-a-decision-log**), `CLAUDE.md`, and comments that explain workarounds. Group the mistakes into classes. A class counts once it has happened twice.
 
 ## Fix each class at the highest level that works
 
@@ -34,6 +34,6 @@ Then fix the most frequent classes now, one commit each. Prove each new check fa
 
 ## Keep the rule table
 
-Last, keep a table in `CLAUDE.md` that pairs each rule with what enforces it. When the user corrects you and the correction holds, fix the mistake. If the same mistake happened before, add the rule. If the rule was already there and nothing enforces it, that's a repeat, so fix it at the highest level in the same change. Drop a rule once its mistake can't happen.
+Last, keep a table in `CLAUDE.md` that pairs each rule with what enforces it. When the user corrects you and the correction holds, fix the mistake. If the commits, the decision log or `CLAUDE.md` show the same mistake before, add the rule. If the rule was already there and nothing enforces it, that's a repeat, so fix it at the highest level in the same change. Drop a rule once its mistake can't happen.
 
 **Reply:** each class with its evidence, the level you picked, and why a higher level didn't work. Name any correction you pushed back on, with the evidence.
