@@ -41,7 +41,7 @@ arms:
               --allowed-tools Bash Read Write Edit Glob Grep Skill"]
   - name: with-skills
     sandbox: *sandbox
-    skills: [verification-strategy, claim-ledger]
+    skills: [verification-strategy, research-log]
     command: [bash, -c, "claude -p \"$(cat README.md)\"
               --model claude-opus-5-5 --effort high
               --setting-sources project --strict-mcp-config
