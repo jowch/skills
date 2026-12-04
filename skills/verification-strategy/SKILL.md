@@ -24,7 +24,7 @@ For an analysis finished in one sitting, this may be all the work warrants.
 
 ## Results that will be regenerated or handed on
 
-Write a plan in `verify/README.md`, then build it as a `verify/` suite of committed checks. A document cannot fail when it is wrong; a check can. Follow [references/suite.md](references/suite.md) for the plan, the layout, the checks and how to prove the suite.
+Write a plan in `verify/README.md`, then build it as a `verify/` suite of committed checks. A document cannot fail when it is wrong; a check can. Follow [references/suite.md](references/suite.md) for the plan, the layout, the checks and how to prove the suite. The suite runs this skill's `scripts/verify_audit.py` and `scripts/figure_sheet.py`, copied into `verify/`.
 
 When a user is present, show them the plan and revise it until they approve, before you build any check. When a correction conflicts with what the repo or the data show, say so with that evidence before you revise. When no user is present, proceed under the plan, and log each choice a user would have confirmed as a `decision` row in `research-log`.
 
