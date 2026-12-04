@@ -304,3 +304,10 @@ What has to hold, and the test that holds it in `tests/test_hunch.py`:
   fixed stopping fraction, and the best fraction has to lie strictly inside
   the budget. Set the price from the scripted stoppers, never from a run.
 
+The gate, the sweep and the price rule live in `evals/lib/stopping.py`; a
+scenario supplies `run(world, policy, at, threshold) -> (expected loss,
+credits)` for its own policies. `hunch-priced` reads every policy off one
+full-budget run per world, which is only valid because its policies choose
+the same purchases in the same order; its tests check that against running
+each policy itself.
+
