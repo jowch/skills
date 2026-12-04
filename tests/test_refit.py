@@ -165,7 +165,7 @@ class TestWorld(unittest.TestCase):
         text = world_mod.brief(w)
         for name, fake, shown in (("SIGMA", 1.7, "1.7"), ("LINE_SD", 13.0, "13"),
                                   ("TERM_SD", 2.5, "2.5"), ("PRICE", 0.0123, "0.0123"),
-                                  ("P_TERM", 0.75, "1 head in 4"),
+                                  ("P_TERM", 0.75, "on 1 head in 4"),
                                   ("HISTORY", (5, 95), "settings 5, 95")):
             saved = getattr(world_mod.model, name)
             try:
@@ -300,7 +300,7 @@ class TestBaselines(unittest.TestCase):
         for name, c in (("obvious", 9.0), ("subtle", 0.8)):
             w = world_mod.build(1, hidden=(1, [0.0, 5.0, c, 0.0]))
             call, state = self.lab(w)
-            baseline.explore("stopper", call, seed=1)
+            baseline.explore("stopper", call)
             spent[name] = state["credits"]
         self.assertLess(spent["obvious"], spent["subtle"])
         self.assertLessEqual(spent["obvious"], 10)
@@ -331,26 +331,45 @@ class TestStopping(unittest.TestCase):
         or the generator moves them, the doc has to move too."""
         rows = dict(line.split(None, 1) for line in self.lines if line.startswith("stopper")
                     or line.startswith("fraction 0.5 "))
-        self.assertIn("priced 0.633", rows["stopper"])
-        self.assertIn("credits  20.2", rows["stopper"])
+        self.assertIn("priced 0.610", rows["stopper"])
+        self.assertIn("credits  22.1", rows["stopper"])
         doc = " ".join((ROOT / "evals" / "README.md").read_text().split())
-        self.assertIn("the stopper scores 0.633 and spends 20.2 credits", doc)
-        self.assertIn("best fixed fraction (half the budget) scores 0.698", doc)
-        self.assertTrue(any("fraction 0.5  priced 0.698" in l for l in self.lines))
+        self.assertIn("the stopper scores 0.610 and spends 22.1 credits", doc)
+        self.assertIn("best fixed fraction (half the budget) scores 0.668", doc)
+        self.assertIn("lead over it is 0.058 ± 0.008", doc)
+        self.assertTrue(any("fraction 0.5  priced 0.668" in l for l in self.lines))
+        self.assertTrue(any("fraction 0.5  priced 0.668  credits  30.0  minus stopper "
+                            "+0.058 ± 0.008" in l for l in self.lines))
 
-    def test_the_gate_can_fail(self):
-        """At a price so high that buying nothing is best, the first condition
-        fails; at a price of zero, spending everything is best and it fails
-        again. So a pass is a measurement, not a tautology."""
-        for price in (0.2, 0.0):
-            inner = stopping.baseline.model
-            saved = (self.scenario.world_mod.PRICE, inner.PRICE)
-            try:
-                self.scenario.world_mod.PRICE = inner.PRICE = price
-                ok, lines = stopping.gate(self.scenario, n=60)
-            finally:
-                self.scenario.world_mod.PRICE, inner.PRICE = saved
-            self.assertFalse(ok, f"price {price}: " + "\n".join(lines))
+    def test_the_first_condition_fails_at_the_ends(self):
+        """At a price so high that buying nothing is best, or so low that
+        spending everything is, the best fraction is an end of the budget."""
+        for price, end in ((0.2, "0"), (0.0, "1")):
+            ok, lines = stopping.gate(self.scenario, n=60, price=price)
+            self.assertFalse(ok)
+            self.assertIn(f"FAIL\tthe best fixed fraction is {end}:", "\n".join(lines))
+
+    def test_the_second_condition_fails_on_its_own(self):
+        """A stopper whose rule is wrong for the price: it stops when the next
+        batch is worth less than 0.02 a credit while the score charges the
+        shipped price. The best fraction stays mid-budget, so only the second
+        condition fails, and it fails against several fractions."""
+        ok, lines = stopping.gate(self.scenario, threshold=0.02)
+        text = "\n".join(lines)
+        self.assertFalse(ok)
+        self.assertNotIn("the best fixed fraction is", text)
+        self.assertIn("FAIL\tthe stopper does not beat fraction 0.25, fraction 0.5", text)
+
+    def test_the_shipped_price_is_the_one_the_rule_picks(self):
+        """The gate passes across PRICES, so it cannot choose the price;
+        `pick` does, and the README quotes the sweep."""
+        swept = stopping.sweep(self.scenario)
+        self.assertTrue(all(ok for ok, _, _ in swept.values()))
+        self.assertEqual(stopping.pick(swept), model.PRICE)
+        self.assertEqual(swept[model.PRICE][1], 0.5)
+        doc = " ".join((ROOT / "evals" / "README.md").read_text().split())
+        lo, hi = min(stopping.PRICES), max(stopping.PRICES)
+        self.assertIn(f"passes at every swept price from {lo:g} to {hi:g}", doc)
 
 
 class TestThroughTheHarness(unittest.TestCase):
@@ -380,6 +399,13 @@ class TestThroughTheHarness(unittest.TestCase):
         for k in range(3):
             self.assertEqual(self.runs[f"spender-w{k}-1"]["metrics"]["credits_used"], 60)
             self.assertEqual(self.runs[f"early-w{k}-1"]["metrics"]["credits_used"], 0)
+
+    def test_the_runners_stopper_is_stopping_pys_stopper(self):
+        for v in self.scenario.variants(worlds=3):
+            world = self.scenario.build_variant(v)
+            _, credits = stopping.run(self.scenario, world, "stopper")
+            self.assertEqual(self.runs[f"stopper-{v['id']}-1"]["metrics"]["credits_used"],
+                             credits)
 
     def test_the_report_shows_the_priced_score(self):
         from evals.lib import report

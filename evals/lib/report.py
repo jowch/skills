@@ -73,7 +73,7 @@ def paired(runs, arm, base, score):
 
 
 def forecast_section(runs):
-    scores = [s for s in PRICED + SCORES if any(s in r["forecast"] for r in runs)]
+    scores = [s for s in PRICED + SCORES if any(s in r["forecast"] for r in runs)] or SCORES
     paired_scores = [s for s in PRICED + PAIRED if s in scores]
     short = [s.replace("driver_", "d ").replace("rate_", "r ").replace("_", " ")
              for s in scores]

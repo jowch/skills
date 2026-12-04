@@ -53,7 +53,7 @@ offset curve for this head, and your conclusions, in `report.md`.
       offset = a + b z + c (3 z^2 - 1) / 2 + d (5 z^3 - 3 z) / 2
 
   a and b vary from head to head: think of each as normal, mean 0, standard
-  deviation $line_sd mV. c and d are each exactly 0 on about 1 head in $zero_in,
+  deviation $line_sd mV. c and d are each exactly 0 on 1 head in $zero_in,
   independently, and otherwise normal, mean 0, standard deviation $term_sd mV.
 - One reading is the offset at one whole-number setting plus noise that is
   normal with standard deviation $sigma mV, independent between readings.

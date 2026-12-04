@@ -44,9 +44,11 @@ def http_lab(cmd, args=None):
     return json.loads(urllib.request.urlopen(req, timeout=300).read().decode())
 
 
-def explore(policy, lab, at=1.0, seed=0):
-    """Phase 1. Returns the records seen. `seed` drives the stopper's
-    simulation only, never the bench."""
+def explore(policy, lab, at=1.0, threshold=None):
+    """Phase 1. Returns the records seen. The stopper stops when the next
+    batch is worth less than `threshold` nats per credit (default
+    model.PRICE). Its simulation is seeded from the history readings, so a
+    world gets the same stopper in the runner and in stopping.py."""
     records = []
 
     def ask(cmd, args=None):
@@ -58,13 +60,14 @@ def explore(policy, lab, at=1.0, seed=0):
     response = ask("history")
     budget = response["budget"][0]
     spent = response["credits_used"]
-    rng = np.random.default_rng(model.stable_seed("stopper", seed))
+    rng = np.random.default_rng(model.stable_seed("stopper", response["result"]))
+    threshold = model.PRICE if threshold is None else threshold
     while spent + len(DESIGN) <= budget:
         if policy == "fraction" and spent + len(DESIGN) > at * budget + 1e-9:
             break
         if policy == "stopper":
             XX, Xy = model.stats(*model.collect(records))
-            if model.value_of(XX, Xy, DESIGN, rng) < model.PRICE * len(DESIGN):
+            if model.value_of(XX, Xy, DESIGN, rng) < threshold * len(DESIGN):
                 break
         response = ask("measure", {"settings": DESIGN})
         if response.get("error"):

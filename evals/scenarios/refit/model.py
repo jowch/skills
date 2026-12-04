@@ -10,7 +10,8 @@ are each present in half of all units, independently; a term that is absent is
 exactly zero. Every coefficient that is present is normal with mean zero, and
 the noise is normal with a known standard deviation. So within each of the four
 shapes the model is linear-Gaussian, its marginal likelihood is closed-form,
-and the posterior over shapes is exact.
+and the posterior over shapes is exact, for the readings as the bench returns them (rounded to
+0.001 mV, which against a noise of 1 mV the reference ignores).
 
 Everything here is index-based and pure. world.py, assays.py and baseline.py
 each load their own copy of this file, as in `hunch`.
@@ -31,7 +32,7 @@ SIGMA = 1.0
 LINE_SD = 10.0
 TERM_SD = 3.0
 P_TERM = 0.5
-PRICE = 0.005
+PRICE = 0.004
 
 SHAPES = [(), (2,), (3,), (2, 3)]
 SHAPE_NAMES = ["line", "bow", "s-bend", "bow+s-bend"]

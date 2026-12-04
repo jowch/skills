@@ -116,7 +116,7 @@ def load(path, questions):
     return out, problems
 
 
-def score(forecast, truth, ref, prior, price=None, credits=None):
+def score(forecast, truth, ref, prior, price=None, credits=0):
     """Driver scores are in nats, rate scores are mean squared errors over the
     rate questions. `ref` and `prior` carry "driver", and with rate questions
     "rates" and "rate_var" (the posterior variance of each asked rate).
