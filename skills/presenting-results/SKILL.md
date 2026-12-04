@@ -1,17 +1,17 @@
 ---
 name: presenting-results
-description: "Use when telling the user in chat what an experiment or analysis run found. Use on your own, without being asked, whenever a message reports results. Use technical-writing for a written report."
+description: "Use when a message reports the results of an experiment or analysis run. Use technical-writing for a written report."
 ---
 
 # Presenting results
 
-Tell the user what a run found so they get the finding on the first read. These rules adapt Mensh and Kording's rules for structuring papers and Gopen and Swan's reader expectations to a chat message, which has no title, abstract, or sections.
+Tell the user what a run found so they get the finding on the first read.
 
 ## Structure
 
 - Open with the finding in one sentence. It does the job of a paper's title.
 - Then give the context, the evidence, and what it means.
-- One point per paragraph, stated in its first sentence.
+- Give each paragraph one point, and state it in the first sentence.
 
 ## Sentences
 
