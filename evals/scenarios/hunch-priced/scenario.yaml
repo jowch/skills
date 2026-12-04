@@ -57,3 +57,23 @@ arms:
               --permission-mode acceptEdits
               --output-format stream-json --verbose
               --allowed-tools Bash Read Write Edit Glob Grep Skill"]
+  - name: forced
+    sandbox: *sandbox
+    skills: [verification-strategy, research-log]
+    command: [bash, -c, "claude -p \"$(cat README.md)
+
+              Before you start, load the verification-strategy skill with the
+              Skill tool and follow it.\"
+              --model claude-opus-5-5 --effort high
+              --setting-sources project --strict-mcp-config
+              --tools Bash,Read,Write,Edit,Glob,Grep,Skill
+              --permission-mode acceptEdits
+              --output-format stream-json --verbose
+              --allowed-tools Bash Read Write Edit Glob Grep Skill"]
+    forecast: [bash, -c, "claude -p --continue \"$(cat QUESTIONS.md)\"
+              --model claude-opus-5-5 --effort high
+              --setting-sources project --strict-mcp-config
+              --tools Bash,Read,Write,Edit,Glob,Grep,Skill
+              --permission-mode acceptEdits
+              --output-format stream-json --verbose
+              --allowed-tools Bash Read Write Edit Glob Grep Skill"]

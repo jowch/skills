@@ -11,6 +11,14 @@ Start it yourself when results-oriented work begins or when results exist that n
 
 Adapted from pstack's `create-verification-skill`.
 
+## First: test your own analysis code on a known answer
+
+Before you report a number that your own code estimated, run that code on data whose answer you fixed yourself, and confirm it returns that answer. Simulate data from parameters you choose, or build a case small enough to work by hand. Run the same script you will report from, not a copy. Keep the test as a script in the project, not in a temporary folder.
+
+This step applies to every analysis, including one finished in a single sitting. For that kind of analysis, this step and the Decision line of the plan may be all the work warrants. Build the suite below when the results will be regenerated, maintained or handed on.
+
+Reason: code that has run only on the real data has never been seen to be right, and a wrong estimate looks the same as a right one. Exception: code that only reads values off the data, with no model or estimate of its own.
+
 ## 0. Draft the plan
 
 Draft the plan from the repo and the data before running anything that costs real time or compute. Ask the user only what you cannot observe. Keep it to about a page: it is meant to be read and approved before any check is built, and a long plan delays the work it directs.
