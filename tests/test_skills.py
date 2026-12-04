@@ -17,34 +17,55 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import yaml
+
 ROOT = Path(__file__).resolve().parent.parent
 SKILLS = ROOT / "skills"
 AUDIT = SKILLS / "verification-strategy" / "scripts" / "verify_audit.py"
 SHEET = SKILLS / "verification-strategy" / "scripts" / "figure_sheet.py"
-CLAIMS = SKILLS / "claim-ledger" / "scripts" / "claims.py"
+LOG = SKILLS / "research-log" / "scripts" / "log.py"
 UNSLOP = SKILLS / "unslop" / "scripts" / "unslop.py"
 
-COLS = ["id", "claim", "kind", "predicted", "evidence", "n", "replicates",
-        "rivals", "falsifier", "status", "supersedes"]
+COLS = ["id", "kind", "text", "why", "predicted", "evidence", "n", "rivals",
+        "would_change", "status", "supersedes"]
 HEADER = "\t".join(COLS)
 
 DEFAULTS = {
     "id": "c1",
-    "claim": "Low tethrium triggers the crashes",
     "kind": "causal",
+    "text": "Low tethrium triggers the crashes",
+    "why": "-",
     "predicted": "expected supplemented tanks to stop crashing",
-    "evidence": "run3",
+    "evidence": "run:tankA,run:tankB",
     "n": "18",
-    "replicates": "3",
     "rivals": "temperature daily, crowding per 3 d",
-    "falsifier": "A heat pulse at high tethrium that still crashes",
+    "would_change": "A heat pulse at high tethrium that still crashes",
     "status": "supported",
+    "supersedes": "-",
+}
+
+DECISION_DEFAULTS = {
+    "id": "d1",
+    "kind": "decision",
+    "text": "Run the supplement series before any heat series",
+    "why": "dosing is the decision; no user was present to confirm",
+    "predicted": "-",
+    "evidence": "-",
+    "n": "-",
+    "rivals": "-",
+    "would_change": "crashes under supplement would move the budget to heat",
+    "status": "-",
     "supersedes": "-",
 }
 
 
 def row(**kw):
     r = dict(DEFAULTS, **kw)
+    return [r[c] for c in COLS]
+
+
+def decision(**kw):
+    r = dict(DECISION_DEFAULTS, **kw)
     return [r[c] for c in COLS]
 
 
@@ -58,97 +79,194 @@ def sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()[:12]
 
 
-class TestClaims(unittest.TestCase):
-    def ledger(self, rows):
+class TestResearchLog(unittest.TestCase):
+    def ledger(self, rows, unit="donor"):
         d = Path(tempfile.mkdtemp())
-        p = d / "claims.tsv"
+        p = d / "research-log.tsv"
         p.write_text(HEADER + "\n" + "\n".join("\t".join(r) for r in rows) + "\n")
+        if unit is not None:
+            (d / "verify").mkdir()
+            (d / "verify" / "replication.tsv").write_text(f"replicate_unit\t{unit}\n")
         return p
 
     def test_init_then_check_passes(self):
-        p = Path(tempfile.mkdtemp()) / "claims.tsv"
-        self.assertEqual(run([CLAIMS, "init", p]).returncode, 0)
-        r = run([CLAIMS, "check", p])
+        p = Path(tempfile.mkdtemp()) / "research-log.tsv"
+        self.assertEqual(run([LOG, "init", p]).returncode, 0)
+        r = run([LOG, "check", p])
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("PASS", r.stdout)
 
-    def test_init_ships_the_example_commented_out(self):
-        p = Path(tempfile.mkdtemp()) / "claims.tsv"
-        run([CLAIMS, "init", p])
+    def test_init_ships_one_example_of_each_kind_commented_out(self):
+        p = Path(tempfile.mkdtemp()) / "research-log.tsv"
+        run([LOG, "init", p])
         rows = [l for l in p.read_text().splitlines()[1:]
                 if l.strip() and not l.lstrip().startswith("#")]
-        self.assertEqual(rows, [], "a fresh ledger must hold no live rows")
-        self.assertIn("tethrium-trigger", p.read_text())
+        self.assertEqual(rows, [], "a fresh log must hold no live rows")
+        self.assertIn("tethrium-trigger\tcausal", p.read_text())
+        self.assertIn("exposure-plan\tdecision", p.read_text())
+
+    def test_init_examples_pass_check_when_uncommented(self):
+        p = Path(tempfile.mkdtemp()) / "research-log.tsv"
+        run([LOG, "init", p])
+        lines = p.read_text().splitlines()
+        examples = [l[2:] for l in lines if "\t" in l and l.startswith("# ")]
+        self.assertEqual(len(examples), 2)
+        q = self.ledger([e.split("\t") for e in examples])
+        (q.parent / "verify" / "checks").mkdir()
+        (q.parent / "verify" / "checks" / "tethrium.py").write_text("")
+        r = run([LOG, "check", q])
+        self.assertEqual(r.returncode, 0, r.stdout)
 
     def test_init_refuses_to_clobber(self):
-        p = Path(tempfile.mkdtemp()) / "claims.tsv"
-        run([CLAIMS, "init", p])
-        self.assertNotEqual(run([CLAIMS, "init", p]).returncode, 0)
+        p = Path(tempfile.mkdtemp()) / "research-log.tsv"
+        run([LOG, "init", p])
+        self.assertNotEqual(run([LOG, "init", p]).returncode, 0)
 
-    def test_missing_ledger_fails(self):
-        r = run([CLAIMS, "check", Path(tempfile.mkdtemp()) / "nope.tsv"])
+    def test_missing_log_fails(self):
+        r = run([LOG, "check", Path(tempfile.mkdtemp()) / "nope.tsv"])
         self.assertNotEqual(r.returncode, 0)
 
-    def test_good_row_passes(self):
-        r = run([CLAIMS, "check", self.ledger([row()])])
+    def test_good_rows_pass(self):
+        r = run([LOG, "check", self.ledger([row(), decision()])])
         self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("replicate unit: donor", r.stdout)
 
-    def test_causal_claim_on_one_replicate_cannot_be_supported(self):
-        r = run([CLAIMS, "check", self.ledger([row(replicates="1")])])
+    def test_causal_claim_on_one_run_cannot_be_supported(self):
+        r = run([LOG, "check", self.ledger([row(evidence="run:tankA")])])
         self.assertNotEqual(r.returncode, 0)
-        self.assertIn("replicate", r.stdout)
+        self.assertIn("1 run id(s)", r.stdout)
+        self.assertIn("independent donors", r.stdout)
+
+    def test_the_same_run_cited_twice_counts_once(self):
+        r = run([LOG, "check", self.ledger([row(evidence="run:tankA,run:tankA")])])
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("1 run id(s)", r.stdout)
+
+    def test_bare_tokens_are_evidence_but_not_replicates(self):
+        r = run([LOG, "check", self.ledger([row(evidence="run3,exp4")])])
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("0 run id(s)", r.stdout)
 
     def test_same_claim_passes_when_labelled_unreplicated(self):
-        r = run([CLAIMS, "check",
-                 self.ledger([row(replicates="1", status="unreplicated")])])
+        r = run([LOG, "check",
+                 self.ledger([row(evidence="run:tankA", status="unreplicated")])])
         self.assertEqual(r.returncode, 0, r.stdout)
 
+    def test_supported_claim_without_a_declared_unit_fails(self):
+        r = run([LOG, "check", self.ledger([row()], unit=None)])
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("no replicate unit is declared", r.stdout)
+        self.assertIn("not declared", r.stdout)
+
+    def test_a_declaration_without_a_unit_is_no_declaration(self):
+        r = run([LOG, "check", self.ledger([row()], unit="-")])
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("no replicate unit is declared", r.stdout)
+
+    def test_without_a_unit_unreplicated_and_descriptive_claims_still_pass(self):
+        r = run([LOG, "check", self.ledger([
+            row(status="unreplicated"),
+            row(id="c2", kind="descriptive", text="The cohort holds 18 donors",
+                evidence="run:tankA", rivals="none"),
+            decision()], unit=None)])
+        self.assertEqual(r.returncode, 0, r.stdout)
+
+    def test_unit_is_found_in_a_parent_directory(self):
+        p = self.ledger([row()])
+        sub = p.parent / "notes"
+        sub.mkdir()
+        q = sub / "research-log.tsv"
+        q.write_text(p.read_text())
+        r = run([LOG, "check", q])
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("replicate unit: donor", r.stdout)
+
+    def test_unit_above_the_git_toplevel_is_not_used(self):
+        outer = Path(tempfile.mkdtemp())
+        (outer / "verify").mkdir()
+        (outer / "verify" / "replication.tsv").write_text("replicate_unit\tdonor\n")
+        repo = outer / "project"
+        repo.mkdir()
+        subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        p = repo / "research-log.tsv"
+        p.write_text(HEADER + "\n" + "\t".join(row()) + "\n")
+        r = run([LOG, "check", p])
+        self.assertNotEqual(r.returncode, 0, r.stdout)
+        self.assertIn("no replicate unit is declared", r.stdout)
+
     def test_causal_claim_without_rivals_fails(self):
-        r = run([CLAIMS, "check", self.ledger([row(rivals="-")])])
+        r = run([LOG, "check", self.ledger([row(rivals="-")])])
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("rival", r.stdout)
 
     def test_none_is_not_a_rival(self):
         for word in ("none", "None", "n/a", "nothing"):
             with self.subTest(rivals=word):
-                r = run([CLAIMS, "check", self.ledger([row(rivals=word)])])
+                r = run([LOG, "check", self.ledger([row(rivals=word)])])
                 self.assertNotEqual(r.returncode, 0, r.stdout)
                 self.assertIn("rival", r.stdout)
 
     def test_descriptive_claim_needs_no_replicate(self):
-        r = run([CLAIMS, "check", self.ledger([
-            row(kind="descriptive", claim="The cohort holds 18 donors",
-                replicates="1", rivals="none")])])
+        r = run([LOG, "check", self.ledger([
+            row(kind="descriptive", text="The cohort holds 18 donors",
+                evidence="run:tankA", rivals="none")])])
         self.assertEqual(r.returncode, 0, r.stdout)
 
-    def test_predictive_claim_on_one_replicate_cannot_be_supported(self):
-        r = run([CLAIMS, "check", self.ledger([
-            row(kind="predictive", replicates="1", rivals="none")])])
+    def test_predictive_claim_on_one_run_cannot_be_supported(self):
+        r = run([LOG, "check", self.ledger([
+            row(kind="predictive", evidence="run:tankA", rivals="none")])])
         self.assertNotEqual(r.returncode, 0)
-        self.assertIn("replicate", r.stdout)
+        self.assertIn("run id(s)", r.stdout)
+
+    def test_decision_without_would_change_fails(self):
+        for word in ("-", "none", ""):
+            with self.subTest(would_change=word):
+                r = run([LOG, "check", self.ledger([decision(would_change=word)])])
+                self.assertNotEqual(r.returncode, 0, r.stdout)
+                self.assertIn("no would_change", r.stdout)
+
+    def test_decision_without_why_fails(self):
+        r = run([LOG, "check", self.ledger([decision(why="-")])])
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("no why", r.stdout)
+
+    def test_decision_with_a_claim_status_fails(self):
+        r = run([LOG, "check", self.ledger([decision(status="supported")])])
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("decision's status", r.stdout)
+
+    def test_decision_evidence_must_resolve_when_given(self):
+        r = run([LOG, "check", self.ledger([decision(evidence="fits/v2.tsv")])])
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("does not resolve", r.stdout)
+
+    def test_unknown_kind_fails(self):
+        r = run([LOG, "check", self.ledger([row(kind="steer")])])
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("kind 'steer'", r.stdout)
 
     def test_evidence_that_looks_like_a_file_must_exist(self):
-        r = run([CLAIMS, "check", self.ledger([row(evidence="results_v2.tsv")])])
+        r = run([LOG, "check", self.ledger([row(evidence="results_v2.tsv")])])
         self.assertNotEqual(r.returncode, 0, r.stdout)
         self.assertIn("does not resolve", r.stdout)
 
-    def test_existing_file_and_explicit_run_id_both_resolve(self):
-        p = self.ledger([row(evidence="run:exp3,claims.tsv")])
-        r = run([CLAIMS, "check", p])
+    def test_existing_file_and_explicit_run_ids_resolve(self):
+        p = self.ledger([row(evidence="run:exp3,run:exp4,research-log.tsv")])
+        r = run([LOG, "check", p])
         self.assertEqual(r.returncode, 0, r.stdout)
 
     def test_promoting_a_post_hoc_claim_needs_new_evidence(self):
         old = row(id="c1", predicted="post-hoc", status="exploratory")
         new = row(id="c2", status="supported", supersedes="c1")
-        r = run([CLAIMS, "check", self.ledger([old, new])])
+        r = run([LOG, "check", self.ledger([old, new])])
         self.assertNotEqual(r.returncode, 0, r.stdout)
         self.assertIn("same evidence", r.stdout)
 
     def test_promoting_a_post_hoc_claim_passes_with_an_independent_test(self):
         old = row(id="c1", predicted="post-hoc", status="exploratory")
-        new = row(id="c2", evidence="run3,run:holdout7", status="supported",
-                  supersedes="c1")
-        r = run([CLAIMS, "check", self.ledger([old, new])])
+        new = row(id="c2", evidence="run:tankA,run:tankB,run:holdout7",
+                  status="supported", supersedes="c1")
+        r = run([LOG, "check", self.ledger([old, new])])
         self.assertEqual(r.returncode, 0, r.stdout)
 
     def git_ledger(self):
@@ -156,135 +274,152 @@ class TestClaims(unittest.TestCase):
         subprocess.run(["git", "init", "-q", str(d)], check=True)
         for k, v in (("user.email", "t@example.com"), ("user.name", "t")):
             subprocess.run(["git", "-C", str(d), "config", k, v], check=True)
-        p = d / "claims.tsv"
+        p = d / "research-log.tsv"
         p.write_text(HEADER + "\n" + "\t".join(row()) + "\n")
-        subprocess.run(["git", "-C", str(d), "add", "claims.tsv"], check=True)
-        subprocess.run(["git", "-C", str(d), "commit", "-qm", "ledger"], check=True)
+        (d / "verify").mkdir()
+        (d / "verify" / "replication.tsv").write_text("replicate_unit\tdonor\n")
+        subprocess.run(["git", "-C", str(d), "add", "research-log.tsv"], check=True)
+        subprocess.run(["git", "-C", str(d), "commit", "-qm", "log"], check=True)
         return p
 
-    def test_appending_to_a_committed_ledger_passes(self):
+    def test_appending_to_a_committed_log_passes(self):
         p = self.git_ledger()
         with open(p, "a") as fh:
             fh.write("\t".join(row(id="c2", supersedes="c1")) + "\n")
-        r = run([CLAIMS, "check", p])
+        r = run([LOG, "check", p])
         self.assertEqual(r.returncode, 0, r.stdout)
 
     def test_check_works_without_git_on_path(self):
         """The history check is a bonus; its absence must not break validation."""
         p = self.git_ledger()
         env = dict(os.environ, PATH="/nonexistent")
-        r = run([CLAIMS, "check", p], env=env)
+        r = run([LOG, "check", p], env=env)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("PASS", r.stdout)
         p.write_text(p.read_text().replace("causal", "descriptive", 1))
-        self.assertNotEqual(run([CLAIMS, "check", p]).returncode, 0)
+        self.assertNotEqual(run([LOG, "check", p]).returncode, 0)
 
     def test_editing_a_committed_row_in_place_fails(self):
         p = self.git_ledger()
         p.write_text(p.read_text().replace("expected supplemented tanks to stop crashing",
                                            "post-hoc"))
-        r = run([CLAIMS, "check", p])
+        r = run([LOG, "check", p])
         self.assertNotEqual(r.returncode, 0, r.stdout)
         self.assertIn("history rewritten", r.stdout)
 
     def test_deleting_a_committed_row_fails(self):
         p = self.git_ledger()
         p.write_text(HEADER + "\n")
-        r = run([CLAIMS, "check", p])
+        r = run([LOG, "check", p])
         self.assertNotEqual(r.returncode, 0, r.stdout)
         self.assertIn("history", r.stdout)
 
-    def test_claim_without_falsifier_fails(self):
-        r = run([CLAIMS, "check", self.ledger([row(falsifier="none")])])
+    def test_claim_without_would_change_fails(self):
+        r = run([LOG, "check", self.ledger([row(would_change="none")])])
         self.assertNotEqual(r.returncode, 0)
-        self.assertIn("falsifier", r.stdout)
+        self.assertIn("no would_change", r.stdout)
 
     def test_claim_without_a_prediction_fails(self):
-        r = run([CLAIMS, "check", self.ledger([row(predicted="-")])])
+        r = run([LOG, "check", self.ledger([row(predicted="-")])])
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("prediction", r.stdout)
 
     def test_post_hoc_claim_cannot_be_supported(self):
-        r = run([CLAIMS, "check", self.ledger([row(predicted="post-hoc")])])
+        r = run([LOG, "check", self.ledger([row(predicted="post-hoc")])])
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("post-hoc", r.stdout)
 
     def test_post_hoc_claim_cannot_be_unreplicated(self):
-        r = run([CLAIMS, "check",
+        r = run([LOG, "check",
                  self.ledger([row(predicted="post-hoc", status="unreplicated")])])
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("post-hoc", r.stdout)
 
     def test_post_hoc_claim_passes_as_exploratory(self):
-        r = run([CLAIMS, "check",
+        r = run([LOG, "check",
                  self.ledger([row(predicted="post-hoc", status="exploratory")])])
         self.assertEqual(r.returncode, 0, r.stdout)
 
     def test_unresolvable_evidence_fails(self):
-        r = run([CLAIMS, "check", self.ledger([row(evidence="the analysis")])])
+        r = run([LOG, "check", self.ledger([row(evidence="the analysis")])])
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("evidence", r.stdout)
 
     def test_duplicate_id_fails(self):
-        r = run([CLAIMS, "check", self.ledger([row(), row()])])
+        r = run([LOG, "check", self.ledger([row(), decision(id="c1")])])
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("duplicate", r.stdout)
 
     def test_superseded_row_is_kept_but_not_validated(self):
         """History stays as written; only the live row is held to the rules."""
-        bad = row(id="c1", replicates="1", status="supported")
-        fix = row(id="c2", status="unreplicated", replicates="1", supersedes="c1")
+        bad = row(id="c1", evidence="run:tankA", status="supported")
+        fix = row(id="c2", evidence="run:tankA", status="unreplicated", supersedes="c1")
         p = self.ledger([bad, fix])
-        r = run([CLAIMS, "check", p])
+        r = run([LOG, "check", p])
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertIn("2 rows, 1 live", r.stdout)
         self.assertIn("c1", p.read_text(), "the superseded row must not be removed")
 
     def test_superseding_an_unknown_id_fails(self):
-        r = run([CLAIMS, "check", self.ledger([row(supersedes="ghost")])])
+        r = run([LOG, "check", self.ledger([row(supersedes="ghost")])])
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("unknown id", r.stdout)
 
     def test_formula_cell_is_rejected_on_read(self):
-        r = run([CLAIMS, "check",
-                 self.ledger([row(falsifier="=0 after washout")])])
+        r = run([LOG, "check",
+                 self.ledger([row(would_change="=0 after washout")])])
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("formula", r.stdout)
 
-    def test_log_escapes_a_formula_cell(self):
-        p = Path(tempfile.mkdtemp()) / "claims.tsv"
-        run([CLAIMS, "init", p])
-        fields = row(falsifier="=0 after washout")
-        r = run([CLAIMS, "log", p, *fields])
+    def test_log_appends_by_key_and_escapes_a_formula_cell(self):
+        p = self.ledger([])
+        d = DECISION_DEFAULTS
+        r = run([LOG, "log", p, "id=d9", "kind=decision", f"text={d['text']}",
+                 f"why={d['why']}", "would_change==0 crashes would end the series"])
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("'=0 after washout", p.read_text())
-        self.assertEqual(run([CLAIMS, "check", p]).returncode, 0)
+        self.assertIn("'=0 crashes", p.read_text())
+        last = p.read_text().splitlines()[-1].split("\t")
+        self.assertEqual(len(last), len(COLS))
+        self.assertEqual(last[COLS.index("rivals")], "-")
+        self.assertEqual(run([LOG, "check", p]).returncode, 0)
 
     def test_log_requires_an_explicit_path(self):
-        r = run([CLAIMS, "log", *row()])
+        r = run([LOG, "log", "id=c9", "kind=decision"])
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("usage", r.stdout + r.stderr)
 
-    def test_log_refuses_the_wrong_field_count(self):
-        p = Path(tempfile.mkdtemp()) / "claims.tsv"
-        run([CLAIMS, "init", p])
-        self.assertNotEqual(run([CLAIMS, "log", p, "c9", "too few"]).returncode, 0)
+    def test_log_refuses_an_unknown_key(self):
+        p = self.ledger([])
+        r = run([LOG, "log", p, "id=c9", "kind=decision", "falsifier=x"])
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("falsifier", r.stdout + r.stderr)
+
+    def test_log_requires_id_and_kind(self):
+        p = self.ledger([])
+        self.assertNotEqual(run([LOG, "log", p, "text=a choice was made"]).returncode, 0)
 
     def test_bad_header_fails(self):
-        p = Path(tempfile.mkdtemp()) / "claims.tsv"
+        p = Path(tempfile.mkdtemp()) / "research-log.tsv"
         p.write_text("claim\tevidence\nsomething\tsomewhere\n")
-        self.assertNotEqual(run([CLAIMS, "check", p]).returncode, 0)
+        self.assertNotEqual(run([LOG, "check", p]).returncode, 0)
 
-    def test_report_lists_live_claims_and_counts_the_rest(self):
+    def test_report_lists_live_claims_then_decisions_and_open_work(self):
         p = self.ledger([
-            row(id="c1", claim="Crashes follow the tidal cycle", kind="descriptive"),
-            row(id="c2", claim="Filtration lowers crash depth", supersedes="c1"),
+            row(id="c1", text="Crashes follow the tidal cycle", kind="descriptive"),
+            row(id="c2", text="Filtration lowers crash depth", supersedes="c1"),
+            row(id="c3", text="Heat shortens the interval", evidence="run:tankA",
+                status="unreplicated"),
+            decision(),
         ])
-        r = run([CLAIMS, "report", p])
+        r = run([LOG, "report", p])
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("Filtration lowers crash depth", r.stdout)
-        self.assertNotIn("| Crashes follow the tidal cycle |", r.stdout)
-        self.assertIn("1 superseded row", r.stdout)
+        out = r.stdout
+        self.assertIn("Filtration lowers crash depth", out)
+        self.assertNotIn("| Crashes follow the tidal cycle |", out)
+        self.assertLess(out.index("Heat shortens"), out.index(DECISION_DEFAULTS["text"]))
+        self.assertIn("1 unreplicated claim(s)", out)
+        self.assertIn("c3", out.split("Open:")[1])
+        self.assertIn("1 superseded row", out)
 
 
 class TestVerifyAudit(unittest.TestCase):
@@ -674,6 +809,18 @@ class TestSkillMetadata(unittest.TestCase):
 
     def skill_dirs(self):
         return sorted(p for p in SKILLS.iterdir() if p.is_dir())
+
+    def test_every_skill_a_scenario_arm_names_exists(self):
+        named = 0
+        for spec in sorted((ROOT / "evals" / "scenarios").glob("*/scenario.yaml")):
+            for arm in yaml.safe_load(spec.read_text()).get("arms") or []:
+                for name in arm.get("skills") or []:
+                    named += 1
+                    with self.subTest(scenario=spec.parent.name, skill=name):
+                        self.assertTrue((SKILLS / name / "SKILL.md").is_file(),
+                                        f"{spec.parent.name} arm {arm.get('name')!r} "
+                                        f"names skill {name!r}, which skills/ lacks")
+        self.assertGreater(named, 0, "no scenario arm names a skill; the test is vacuous")
 
     def test_at_least_one_skill(self):
         self.assertTrue(self.skill_dirs())

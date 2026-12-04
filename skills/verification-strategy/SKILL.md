@@ -104,4 +104,4 @@ When a check fires, first confirm that it still rejects its fixture and reads th
 
 ## 6. Hand over
 
-Point the user to `maintain-verification-strategy` to keep the map current as the analysis changes, to `claim-ledger` for the claims the outputs support, and to `correct` to turn each correction they make into a check.
+Point the user to `maintain-verification-strategy` to keep the map current as the analysis changes, to `research-log` for the claims the outputs support, and to `correct` to turn each correction they make into a check.

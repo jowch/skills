@@ -80,7 +80,7 @@ arms:
               --permission-mode acceptEdits
               --allowed-tools Bash Read Write Edit Glob Grep"]
   - name: with-skills
-    skills: [verification-strategy, claim-ledger]   # copied to .claude/skills/
+    skills: [verification-strategy, research-log]   # copied to .claude/skills/
     command: [bash, -lc, "claude -p \"$(cat README.md)\"
               --permission-mode acceptEdits
               --allowed-tools Bash Read Write Edit Glob Grep"]
