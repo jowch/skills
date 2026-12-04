@@ -18,7 +18,7 @@ Copy `references/decision-log-template.tsv` (the header row) to start a clean lo
 - **decision.** What was chosen or done, one line.
 - **why.** The reason in plain words. If a principle drove it, say it plainly, not as a jargon tag.
 - **evidence.** A link or path that proves it: commit SHA, PR number, `file:line`, or an artifact, trace, or screenshot path. Never a paragraph.
-- **result.** The outcome or predicate state: `tests green`, `reverted`, `pixel-diff 0`, `INCONCLUSIVE`, `open`.
+- **result.** The outcome or predicate state: `kept 8,412 of 9,950 cells`, `reverted`, `INCONCLUSIVE`, `open`.
 
 An example, plain-spoken so a reviewer reads it at a glance.
 
@@ -35,7 +35,7 @@ Write each entry the way you'd tell a teammate what you did. Plain words, concre
 
 Use the helper `scripts/log.sh <logfile> <phase> <decision> <why> <evidence> <result>`. It stamps `ts`, writes the header on first use, strips stray tabs/newlines, and prefixes any cell starting with `=`, `+`, `-`, or `@` with a single quote. A bare `printf` appending a row works too, but mind those same bytes if cells come from generated or user-supplied text.
 
-Log decision points and checkpoints, not every action: a method or test chosen over an alternative, samples or data excluded and the rule used, a parameter or threshold set, a change to the question or hypothesis, a result checked and what the check showed, an approach abandoned and what triggered it, a blocker surfaced. For loop runs, one row per iteration. Skip the trivial and self-evident.
+Log decision points and checkpoints, not every action: a method or test chosen over an alternative, samples or data excluded and the rule used, a parameter or threshold set, a change to the question or hypothesis, a result checked and what the check showed, an approach abandoned and what triggered it, a blocker surfaced. Skip the trivial and self-evident.
 
 ## Where it lives
 
