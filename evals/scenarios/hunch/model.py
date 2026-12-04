@@ -14,8 +14,9 @@ likelihood while the generator keeps the real one.
     ERR         chance one reading of an unreliable factor is wrong
     AGREE       chance a factor's level equals its unit's latent type
     BASES, EFFS base incident rates, and what the driver adds: wide grids,
-                because the brief says nothing about either and the reference
-                may assume only what the brief says
+                because the brief says nothing about either. The bounds are
+                still assumptions the brief does not state; a reference with
+                wider ones lands within a few hundredths of a nat of this one
     N_MIN..MAX  periods of history per unit, inclusive
     LEVELS      the 16 level vectors a unit can have
 """

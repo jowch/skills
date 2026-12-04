@@ -253,10 +253,11 @@ What has to hold, and the test that holds it in `tests/test_hunch.py`:
 - **The evidence stays short.** Measure the reference after the survey alone
   and after the oracle's whole budget. The first draft of `hunch` let the
   survey move driver loss from 1.56 to 0.26 and the oracle to the clip floor.
-  With the shipped constants the generator averages about 1.3 and 0.6, and
-  the oracle's top candidate is below 0.9 in about half of worlds. (The twelve
-  shipped worlds are a little easier than that average: 1.06 and 0.47.) A
-  world the survey settles measures reading.
+  With the shipped constants the generator averages 1.19 and 0.60 over 600
+  worlds, and the oracle's top candidate is below 0.9 in about half of them.
+  (The twelve shipped worlds: 1.06 and 0.59.) `difficulty.py` beside the
+  scenario prints these, and a test pins the shipped pair. A world the survey
+  settles measures reading.
 - **The seed is chosen on public make-up, never on a score.** `hunch` uses
   20261205 because it is the first seed from 20261202 whose twelve worlds look
   like the generator's long-run mix: premise right in 4, no driver in 2, driver

@@ -17,9 +17,10 @@ expect given its evidence can be computed instead of sampled:
 had; the acquisition term asks how much that evidence left open. These are what
 arms are compared on. The same quantities scored against the one true world
 (`*_loss`, `*_ref_loss`, `*_prior_loss`) are unbiased for them but far noisier:
-on 600 simulated hunch worlds the paired difference between the oracle and a
-survey-only posterior had a standard deviation of 0.76 nats scored against the
-truth and 0.44 in expectation, with the same mean. They are kept as a sanity
+on 600 generated hunch worlds the paired difference between the oracle and a
+survey-only posterior has a standard deviation of 0.82 nats scored against the
+truth and 0.58 in expectation, with the same mean
+(evals/scenarios/hunch/difficulty.py prints both). They are kept as a sanity
 column.
 
 The reference is the expectation measure, so it is used as it is; only the

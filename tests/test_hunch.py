@@ -216,9 +216,10 @@ class TestModel(unittest.TestCase):
         """A wrong likelihood must fail it. Measured, not assumed: with the
         shipped constants the simulation catches a reading error set far too
         low and a prior that forgets the premise is favoured. It does NOT catch
-        a level prior that ignores that factors go together, or ERR 0.3: the
-        evidence is too weak for those to show in 3000 worlds. The level prior
-        is pinned directly instead, by the test below."""
+        ERR 0.3: the evidence is too weak for that to show in 3000 worlds. A
+        level prior that ignores that factors go together sits at the
+        threshold, failing or passing with the constants, so the level prior is
+        pinned directly instead, by the test below."""
         saved = model.ERR
         try:
             model.ERR = 0.05
@@ -700,6 +701,20 @@ class TestBaselines(unittest.TestCase):
         self.assertGreater(cfg["gate"]["min_gap"], 0)
         self.assertNotIn("checks", cfg)
         self.assertNotIn("probes", cfg)
+
+
+class TestDifficulty(unittest.TestCase):
+    def test_the_shipped_worlds_are_as_hard_as_the_docs_say(self):
+        """SCENARIO.md quotes these two numbers from difficulty.py. If the
+        model, the oracle or the seed moves them, the doc has to move too."""
+        from evals.lib.scenario import Scenario
+        difficulty = _load("difficulty")
+        got = difficulty.shipped(Scenario(HUNCH))
+        self.assertEqual(got["worlds"], 12)
+        self.assertAlmostEqual(got["survey_loss"], 1.06, delta=0.005)
+        self.assertAlmostEqual(got["oracle_loss"], 0.59, delta=0.005)
+        doc = (HUNCH.parents[1] / "SCENARIO.md").read_text()
+        self.assertIn("(The twelve shipped worlds: 1.06 and 0.59.)", " ".join(doc.split()))
 
 
 class TestThroughTheHarness(unittest.TestCase):
