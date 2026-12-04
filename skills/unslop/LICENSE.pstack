@@ -1,7 +1,6 @@
-This skill is adapted from the `unslop` skill of pstack
-(https://github.com/cursor/plugins/tree/main/pstack). Portions of SKILL.md
-derive from that work and are used under the license below. scripts/unslop.py
-is ours.
+This skill is a verbatim copy of the `unslop` skill of pstack
+(https://github.com/cursor/plugins/tree/main/pstack), used under the license
+below.
 
 MIT License
 
