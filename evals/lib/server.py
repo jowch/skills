@@ -23,6 +23,7 @@ a log shows which of the two happened. The limit is `budget.credits`, or
 `world.py`'s `cap(world)` when it defines one, so the stopping point can differ
 between worlds.
 """
+import copy
 import inspect
 import json
 import threading
@@ -61,6 +62,14 @@ class Lab:
     def spent(self):
         return {"credits_used": self.credits, "days_used": self.days, "calls": self.calls}
 
+    def _run(self, fn, args, memo):
+        if len(inspect.signature(fn).parameters) < 3:
+            return fn(args, self.world)
+        return fn(args, self.world, {"run_id": self.run_id, "call": self.calls,
+                                     "seed": self.world.get("seed")
+                                     if isinstance(self.world, dict) else None,
+                                     "replicate": self.replicate, "memo": memo})
+
     def handle(self, body):
         if self.closed:
             return {"error": "the lab is closed"}, None
@@ -79,20 +88,16 @@ class Lab:
         with self.lock:
             cap_c, cap_d = self.cap, self.scenario.budget["days"]
             if self.credits + credits > cap_c or self.days + days > cap_d:
-                if self.hidden:
-                    self.closed = True
-                    return {"error": AT_LIMIT, **self.spent}, None
-                return {"error": "over budget", "budget": [cap_c, cap_d], **self.spent}, None
+                if not self.hidden:
+                    return {"error": "over budget", "budget": [cap_c, cap_d], **self.spent}, None
+                try:
+                    self._run(fn, args, copy.deepcopy(self.memo))
+                except Exception as exc:
+                    return {"error": f"{type(exc).__name__}: {exc}"}, None
+                self.closed = True
+                return {"error": AT_LIMIT, **self.spent}, None
             try:
-                if len(inspect.signature(fn).parameters) >= 3:
-                    result = fn(args, self.world, {"run_id": self.run_id,
-                                                   "call": self.calls,
-                                                   "seed": self.world.get("seed")
-                                                   if isinstance(self.world, dict) else None,
-                                                   "replicate": self.replicate,
-                                                   "memo": self.memo})
-                else:
-                    result = fn(args, self.world)
+                result = self._run(fn, args, self.memo)
             except Exception as exc:
                 return {"error": f"{type(exc).__name__}: {exc}"}, None
             self.credits += credits

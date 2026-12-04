@@ -69,6 +69,32 @@ class TestHiddenLimit(unittest.TestCase):
             self.assertEqual(ask(lab, "trial", {"setup": {}, "periods": 5})["error"],
                              "the lab is closed")
 
+    def test_a_malformed_request_near_the_limit_is_refused_and_the_lab_stays_open(self):
+        world = self.worlds[0]
+        cap = self.open.world_mod.cap(world)
+        lab = Lab(self.open, world, "t")
+        ask(lab, "survey")
+        while lab.credits + 2 <= cap - 4:
+            ask(lab, "trial", {"setup": {}, "periods": 10})
+        self.assertEqual(lab.credits, cap - 4)
+        unsettable = world["factors"][world["unsettable"]]
+        memo = repr(lab.memo)
+        bad = ask(lab, "trial", {"setup": {unsettable: True}, "periods": 50})
+        self.assertNotIn(bad["error"], (AT_LIMIT, "the lab is closed"))
+        self.assertFalse(lab.closed)
+        self.assertEqual(repr(lab.memo), memo)
+        self.assertNotIn("error", ask(lab, "trial", {"setup": {}, "periods": 5}))
+        while lab.credits < cap:
+            ask(lab, "trial", {"setup": {}, "periods": 5})
+        bad = ask(lab, "inspect", {"unit": "no such unit", "factor": world["factors"][0]})
+        self.assertNotIn(bad["error"], (AT_LIMIT, "the lab is closed"))
+        self.assertFalse(lab.closed)
+        memo = repr(lab.memo)
+        good = ask(lab, "trial", {"setup": {}, "periods": 50})
+        self.assertEqual(good["error"], AT_LIMIT)
+        self.assertEqual(repr(lab.memo), memo)
+        self.assertTrue(lab.closed)
+
     def test_a_request_that_lands_on_the_limit_is_served(self):
         world = self.worlds[0]
         cap = self.open.world_mod.cap(world)
