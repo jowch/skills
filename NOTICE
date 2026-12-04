@@ -8,8 +8,8 @@ covers. The full license text is reproduced at the end of this file.
 
 Every skill below comes from pstack at upstream commit `aa9d1df`.
 `skills/keep-a-decision-log` is adapted from pstack's `show-me-your-work`, and
-`skills/how`, `skills/why`, `skills/teach`, `skills/technical-writing` and
-`skills/unslop` are adapted from
+`skills/correct`, `skills/how`, `skills/why`, `skills/teach`,
+`skills/technical-writing` and `skills/unslop` are adapted from
 the pstack skills of the same name; the rest are verbatim copies of the pstack
 skill of the same name.
 
