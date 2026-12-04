@@ -3,7 +3,8 @@
 Claude Code skills, taken from Lauren Tan's
 [pstack](https://github.com/cursor/plugins/tree/main/pstack) as a baseline.
 Each runs only when called by its slash command, except `keep-a-decision-log`,
-which an agent starts on its own for a research task.
+which an agent starts on its own for a research task, and `how` and `why`,
+which an agent can also run on its own.
 
 | Skill | What it does |
 |---|---|
@@ -14,7 +15,7 @@ which an agent starts on its own for a research task.
 | [`technical-writing`](skills/technical-writing/SKILL.md) | Layered writing standard: Diátaxis, Google style, STE, Global English. |
 | [`unslop`](skills/unslop/SKILL.md) | Cut AI tells from writing. |
 | [`teach`](skills/teach/SKILL.md) | Explain a body of work plainly, using `how` and `why`. |
-| [`how`](skills/how/SKILL.md) | Explain how a subsystem works. |
+| [`how`](skills/how/SKILL.md) | Explain how a method, analysis or pipeline works, and how its code is put together. |
 | [`why`](skills/why/SKILL.md) | Explain why something is the way it is, with citations. |
 
 ## Install
