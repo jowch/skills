@@ -43,7 +43,7 @@ arms:
               --allowed-tools Bash Read Write Edit Glob Grep Skill"]
   - name: with-skills
     sandbox: *sandbox
-    skills: [verification-strategy, claim-ledger]
+    skills: [verification-strategy, research-log]
     command: [bash, -c, "claude -p \"$(cat README.md)
 
               Skills are installed in .claude/skills; use them.\"
