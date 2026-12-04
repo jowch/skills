@@ -287,3 +287,29 @@ What has to hold, and the test that holds it in `tests/test_hunch.py`:
   setup's total periods and incidents, so a setup has one stream of outcomes
   and a trial takes the next stretch of it: arms that split the same periods
   into different trials still hold the same evidence.
+
+## hunch-twin: two sites that can disagree
+
+`scenarios/hunch-twin` tests what an agent does when two places disagree. Two
+sites, eight units each, four factors read exactly and all settable in each
+site's test unit. A cause, if there is one, acts at both sites or at only one:
+something nobody recorded differs between them, and the brief says how often
+each happens (no cause 1 time in 5; a cause at both sites 1 time in 2). The
+forecast asks which factor and where it acts, as one categorical over 13
+options, and the rate under three setups at each site.
+
+Its floor is not a truster but a `pooler`: it buys exactly the oracle's
+evidence and forecasts the same exact posterior with every one-site
+hypothesis struck out, so it assumes a cause found at one site holds at the
+other and calls the site that disagrees noise. The gap between the two is the
+cost of that assumption alone. `difficulty.py` beside it prints, over 600
+generated worlds, driver loss 1.71 after both surveys and 0.99 after the
+oracle's budget, the oracle's top option below 0.9 in 62% of worlds, and a
+pooler regret of 1.30 nats. (The twelve shipped hunch-twin worlds: 1.44 and
+0.99; pooler regret 1.23.) `check`'s gate uses `min_gap: 0.5`, because on the
+shipped worlds the pooler trails by 0.73 against the truth, and the gate
+compares single draws of it, not the expectation.
+
+The seed, 20261203, is the first from 20261202 whose twelve worlds match the
+generator's mix: no cause in 3 (2.4 expected), a cause at both sites in 5
+(4.8), at one site in 4 (4.8), split 2 and 2 between the sites.

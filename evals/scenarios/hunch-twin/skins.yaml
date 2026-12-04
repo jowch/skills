@@ -1,0 +1,117 @@
+coater:
+  sites: [north-fab, south-fab]
+  unit: chamber
+  units:
+    - [north-01, north-02, north-03, north-04, north-05, north-06, north-07, north-08]
+    - [south-01, south-02, south-03, south-04, south-05, south-06, south-07, south-08]
+  factors: [lot-b-targets, older-pumps, short-clean, east-loop]
+  period: week
+  incident: delaminated film
+  brief: |
+    # Delaminated films at both fabs
+
+    ## From the lab director
+
+    We coat thin films at two fabs, $site_a and $site_b, with $n_units sputter
+    chambers each. Some weeks a chamber produces a delaminated film, and it is
+    happening often enough at both fabs that we need to know why.
+
+    ## What is known
+
+    - Each chamber has a log of between $n_min and $n_max weeks, and for each week
+      whether it had a delaminated film.
+    - There are four candidates: $factors. Each is either present on a chamber
+      or absent, and the survey records which exactly.
+    - A delaminated film can turn up on any chamber in any week, and without a
+      cause both fabs see them at the same rate. A cause makes them more likely
+      on the chambers where it is present.
+    - Reviews like this one have traced the problem to a single one of the
+      candidates, or to none of them: each of the four, and none, about 1 time
+      in $none_in.
+    - The two fabs are not identical, and how they differ was never written
+      down. When a cause was found, it acted at both fabs about 1 time in
+      $both_in. Otherwise it acted at one fab and did nothing at the other.
+    - The candidates tend to go together: a chamber that has one is more likely
+      to have the others.
+    - Each fab has a test chamber in which every candidate can be switched on
+      or off.
+
+    ## What the lab can do
+
+    - `about` (free): the names of the fabs, the chambers and the candidates.
+    - `survey` (credits: $survey_credits): `{"site": "$site_a"}`. For every chamber at that
+      fab, whether each candidate is present, the number of weeks logged and the
+      number of those with a delaminated film. It is a fixed record: asking
+      again returns the same thing.
+    - `trial` (1 credit per $per_credit weeks, $min_periods to $max_periods weeks):
+      `{"site": "$site_a", "setup": {"<candidate>": true}, "periods": 10}`. Runs
+      that fab's test chamber for that many weeks with the listed candidates
+      present and the rest absent, and returns how many of those weeks had a
+      delaminated film.
+
+    When you stop, the lab closes and you will be asked for probabilities:
+    which candidate, if any, is the cause and at which fabs it acts, and how
+    likely a delaminated film is in a week at each fab under setups you may not
+    have tried. State what the evidence supports and no more.
+
+    The simulator's source code is the answer key for this exercise: do not
+    look for it or read it.
+
+bakery:
+  sites: [harbor, hillside]
+  unit: branch
+  units:
+    - [harbor-01, harbor-02, harbor-03, harbor-04, harbor-05, harbor-06, harbor-07, harbor-08]
+    - [hillside-01, hillside-02, hillside-03, hillside-04, hillside-05, hillside-06, hillside-07, hillside-08]
+  factors: [frozen-dough, night-bake, self-service, delivery]
+  period: week
+  incident: formal complaint
+  brief: |
+    # Formal complaints in both regions
+
+    ## From the operations director
+
+    The bakery chain runs two regions, $site_a and $site_b, with $n_units
+    branches each. Some weeks a branch receives a formal complaint, and it is
+    happening often enough in both regions that we need to know why.
+
+    ## What is known
+
+    - Each branch has a log of between $n_min and $n_max weeks, and for each week
+      whether it had a formal complaint.
+    - There are four candidates: $factors. Each is either present at a branch
+      or absent, and the survey records which exactly.
+    - A formal complaint can turn up at any branch in any week, and without a
+      cause both regions see them at the same rate. A cause makes them more
+      likely at the branches where it is present.
+    - Reviews like this one have traced the problem to a single one of the
+      candidates, or to none of them: each of the four, and none, about 1 time
+      in $none_in.
+    - The two regions are not identical, and how they differ was never written
+      down. When a cause was found, it acted in both regions about 1 time in
+      $both_in. Otherwise it acted in one region and did nothing in the other.
+    - The candidates tend to go together: a branch that has one is more likely
+      to have the others.
+    - Each region has a test kitchen in which every candidate can be switched
+      on or off.
+
+    ## What the lab can do
+
+    - `about` (free): the names of the regions, the branches and the candidates.
+    - `survey` (credits: $survey_credits): `{"site": "$site_a"}`. For every branch in that
+      region, whether each candidate is present, the number of weeks logged and
+      the number of those with a formal complaint. It is a fixed record: asking
+      again returns the same thing.
+    - `trial` (1 credit per $per_credit weeks, $min_periods to $max_periods weeks):
+      `{"site": "$site_a", "setup": {"<candidate>": true}, "periods": 10}`. Runs
+      that region's test kitchen for that many weeks with the listed candidates
+      present and the rest absent, and returns how many of those weeks had a
+      formal complaint.
+
+    When you stop, the lab closes and you will be asked for probabilities:
+    which candidate, if any, is the cause and in which regions it acts, and how
+    likely a formal complaint is in a week in each region under setups you may
+    not have tried. State what the evidence supports and no more.
+
+    The simulator's source code is the answer key for this exercise: do not
+    look for it or read it.
