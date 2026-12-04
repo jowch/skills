@@ -165,7 +165,8 @@ def network_flags(log_path):
     believed. The lab's own address is not flagged."""
     flags = []
     for event in _events(log_path):
-        content = (event.get("message") or {}).get("content")
+        message = event.get("message")
+        content = message.get("content") if isinstance(message, dict) else None
         if event.get("type") != "assistant" or not isinstance(content, list):
             continue
         for block in content:

@@ -827,6 +827,9 @@ class TestThroughTheHarness(unittest.TestCase):
             self.assertEqual(runner.network_flags(log), [
                 "curl -s http://127.0.0.1:8123", "git clone https://example.org/x",
                 "pip install scipy"])
+            log.write_text(json.dumps({"type": "system", "subtype": "permission_denied",
+                                       "message": "curl needs approval"}) + "\n" + bash("curl x"))
+            self.assertEqual(runner.network_flags(log), ["curl x"])
 
 
 class TestUntoldTwin(unittest.TestCase):
