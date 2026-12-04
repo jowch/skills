@@ -1,6 +1,6 @@
 ---
 name: technical-writing
-description: "Layered technical-writing standard: Diátaxis structure, Gopen & Swan sentence order, Google developer style sentences, STE instruction rules, Global English syntax. Use when writing or reviewing docs, readmes, methods, PR descriptions, or commit messages."
+description: "Layered technical-writing standard for structure, sentence order, and word choice. Use when writing or reviewing docs, readmes, written reports, methods, PR descriptions, or commit messages."
 ---
 
 # Technical writing
@@ -28,7 +28,13 @@ One document, one mode. Don't mix modes. Split and link instead.
 - **Reference: facts for lookup.** Only describe. Be dry, complete, and sure. Mirror the structure of the thing described.
 - **Explanation: understanding and why.** One bounded topic. Give context: design decisions, history, constraints, alternatives. Opinion is allowed here and in a report's conclusion, and nowhere else.
 
-A report on the results of an experiment or analysis is none of these. Use the **presenting-results** skill for it.
+A written report, such as a markdown file on the results of an experiment or analysis, is none of these. Structure it as below.
+
+## Structure a report (Mensh & Kording)
+
+- Make one central point. Say it in the title and the first paragraph.
+- Each paragraph makes one point, stated in its first sentence.
+- Give context, then content, then conclusion. Do this for the whole report, each section, and each paragraph.
 
 ## Order each sentence for the reader (Gopen & Swan)
 
@@ -37,7 +43,7 @@ A report on the results of an experiment or analysis is none of these. Use the *
 
 ## Write sentences to the reader (Google developer style)
 
-- Talk to the reader as "you", in the present tense.
+- In docs, talk to the reader as "you", in the present tense. In reports, write what was done and found in the past tense, and established facts in the present tense.
 - Say who does what. Passive is fine only when the actor is unknown or beside the point.
 - Write instructions as commands. Put the condition before the instruction and the common case first.
 - No buzzwords, no figurative language, no "please", and never "simply", "easy", or "quickly" in a procedure.

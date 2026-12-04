@@ -14,7 +14,7 @@ can also run on its own.
 | [`keep-a-decision-log`](skills/keep-a-decision-log/SKILL.md) | Keep a `decisions.tsv` of the decisions made during a research task. Adapted from pstack's `show-me-your-work`. |
 | [`correct`](skills/correct/SKILL.md) | Turn a repeated correction into a check instead of more documentation. |
 | [`technical-writing`](skills/technical-writing/SKILL.md) | Layered writing standard: Diátaxis, Gopen & Swan, Google style, STE, Global English. |
-| [`presenting-results`](skills/presenting-results/SKILL.md) | Present the results of an experiment or analysis, in chat or a report, with scientific-writing structure. |
+| [`presenting-results`](skills/presenting-results/SKILL.md) | Tell the user what an experiment or analysis run found, in a chat message. |
 | [`unslop`](skills/unslop/SKILL.md) | Cut AI tells from writing. |
 | [`teach`](skills/teach/SKILL.md) | Explain a body of work plainly, using `how` and `why`. |
 | [`how`](skills/how/SKILL.md) | Explain how a method, analysis or pipeline works, and how its code is put together. |
