@@ -84,10 +84,11 @@ where the readings were taken, not on what they read, so any rule of the form
 generated worlds (`python3 evals/scenarios/refit/stopping.py`) the stopper
 scores 0.610 and spends 22.1 credits on average, and the best fixed fraction
 (half the budget) scores 0.668. The stopper's lead over it is 0.058 ± 0.008, a
-standard deviation of about 0.14 between worlds, so twelve worlds resolve only
-about ±0.04. The gate fails if the best fixed fraction is either end of the
-budget, or if the stopper does not beat every fraction by two standard errors;
-the tests make each fail on its own.
+standard deviation of about 0.14 between worlds, so twelve worlds would
+resolve only about ±0.04; refit ships 36 worlds (about ±0.023), and
+hunch-priced 24 per skin. The gate fails if the best fixed fraction is either
+end of the budget, or if the stopper does not beat every fraction by two
+standard errors; the tests make each fail on its own.
 
 The gate does not choose the price: it passes at every swept price from 0.002
 to 0.02 (`stopping.py --sweep`). The rule that chooses it: among swept prices
