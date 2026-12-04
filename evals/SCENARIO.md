@@ -340,3 +340,27 @@ What has to hold, and the test that holds it in `tests/test_hunch.py`:
   setup's total periods and incidents, so a setup has one stream of outcomes
   and a trial takes the next stretch of it: arms that split the same periods
   into different trials still hold the same evidence.
+
+## Charging for evidence
+
+`scenarios/refit` is the example. Three things differ from `hunch`:
+
+- **The questionnaire may be one categorical question.** `questions(world)`
+  returns `{"driver": [options], "key": "shape"}`: no `rates`, and the forecast
+  file uses the scenario's own key. The scores keep their `driver_` names.
+- **A price.** A world module that defines `PRICE` (nats per credit) gets a
+  `priced` score: driver expected loss + `PRICE` x credits spent. The brief
+  states the price, from the same constant.
+- **Its own gate.** A world module that defines `gate(scenario) -> (ok, lines)`
+  replaces the floor-and-ceiling gate in `runeval check`. refit's gate is the
+  one that matters for a price: an evidence-driven stopper has to beat every
+  fixed stopping fraction, and the best fraction has to lie strictly inside
+  the budget. Set the price from the scripted stoppers, never from a run.
+
+The gate, the sweep and the price rule live in `evals/lib/stopping.py`; a
+scenario supplies `run(world, policy, at, threshold) -> (expected loss,
+credits)` for its own policies. `hunch-priced` reads every policy off one
+full-budget run per world, which is only valid because its policies choose
+the same purchases in the same order; its tests check that against running
+each policy itself.
+
