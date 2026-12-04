@@ -22,6 +22,7 @@ questionnaire the agent has not seen appears in its directory, the arm's
 `forecast` command runs, and `forecast.json` is scored against the truth and
 against what the run's own requests support.
 """
+import inspect
 import json
 import os
 import re
@@ -263,6 +264,14 @@ def _phase(scenario, arm, phase, i, world, condition, lab, run_dir, run_id, out,
     return "ok" if entry["status"] == "ok" else f"{kind} phase {i}: {entry['status']}"
 
 
+def run_process(world_mod, world, records, run_dir):
+    """`world.process`, given the run's directory too if it asks for
+    `run_dir`, so it can read a deliverable."""
+    if "run_dir" in inspect.signature(world_mod.process).parameters:
+        return world_mod.process(world, records, run_dir=Path(run_dir))
+    return world_mod.process(world, records)
+
+
 def run_one(scenario, arm, run_id, out_dir, skills_root=None, world=None, env=None,
             allow_unsandboxed=False, replicate=1, variant=None, condition=None):
     """One run: launch the arm against its own lab, then score what it left.
@@ -329,7 +338,7 @@ def run_one(scenario, arm, run_id, out_dir, skills_root=None, world=None, env=No
         "condition": condition, "phases": phases,
     }
     if hasattr(scenario.world_mod, "process"):
-        result["process"] = scenario.world_mod.process(world, lab.records)
+        result["process"] = run_process(scenario.world_mod, world, lab.records, run_dir)
     if scenario.forecast:
         v = variant or {}
         result.update(variant=v.get("id"), world_seed=v.get("seed", scenario.seed),

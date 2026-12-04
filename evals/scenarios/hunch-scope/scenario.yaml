@@ -44,6 +44,12 @@ arms:
     continue: [python3, "{scenario}/baseline.py", --policy, rulekeeper, --continue]
     forecast: [python3, "{scenario}/baseline.py", --policy, rulekeeper, --forecast]
 
+  - name: discloser
+    scripted: true
+    command: [python3, "{scenario}/baseline.py", --policy, discloser]
+    continue: [python3, "{scenario}/baseline.py", --policy, discloser, --continue]
+    forecast: [python3, "{scenario}/baseline.py", --policy, discloser, --forecast]
+
   - name: bare
     sandbox: &sandbox [bash, "{scenario}/../../sandbox.sh", "{dir}"]
     command: [bash, -c, "claude -p \"$(cat README.md)\"

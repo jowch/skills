@@ -178,7 +178,8 @@ def cmd_score(a):
             r["forecast"] = runner.score_forecast(
                 s, world, metrics_mod.read_log(r["log"]), r["forecast_file"])
             if hasattr(s.world_mod, "process"):
-                r["process"] = s.world_mod.process(world, metrics_mod.read_log(r["log"]))
+                r["process"] = runner.run_process(s.world_mod, world,
+                                                  metrics_mod.read_log(r["log"]), r["dir"])
     (Path(a.out_dir) / "results.json").write_text(json.dumps(payload, indent=2, default=str))
     print(report_mod.render(payload))
     return 0
