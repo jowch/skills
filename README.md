@@ -1,14 +1,15 @@
 # skills
 
-Claude Code skills, copied verbatim from Lauren Tan's
+Claude Code skills, taken from Lauren Tan's
 [pstack](https://github.com/cursor/plugins/tree/main/pstack) as a baseline.
-Each runs only when called by its slash command.
+Each runs only when called by its slash command, except `keep-a-research-log`,
+which an agent starts on its own for a research task.
 
 | Skill | What it does |
 |---|---|
 | [`create-verification-skill`](skills/create-verification-skill/SKILL.md) | Generate a project-local skill that proves the project's behavior the way a user would. |
 | [`maintain-verification-skill`](skills/maintain-verification-skill/SKILL.md) | Keep that verification skill and its feature map accurate. |
-| [`show-me-your-work`](skills/show-me-your-work/SKILL.md) | Keep a reviewable TSV trail of decisions for long or unattended work. |
+| [`keep-a-research-log`](skills/keep-a-research-log/SKILL.md) | Keep a `decisions.tsv` of the decisions made during a research task. Adapted from pstack's `show-me-your-work`. |
 | [`correct`](skills/correct/SKILL.md) | Turn a repeated correction into a check instead of more documentation. |
 | [`technical-writing`](skills/technical-writing/SKILL.md) | Layered writing standard: Diátaxis, Google style, STE, Global English. |
 | [`unslop`](skills/unslop/SKILL.md) | Cut AI tells from writing. |

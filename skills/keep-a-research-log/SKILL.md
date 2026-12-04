@@ -1,9 +1,9 @@
 ---
-name: show-me-your-work
-description: "Keep a decision log while working on a research task: a `decisions.tsv` with one row per decision (what, why, evidence, result), appended with the bundled `scripts/log.sh`. Use on your own, without being asked, whenever you start or resume a research task: a data analysis, an experiment, or an investigation. Also /show-me-your-work."
+name: keep-a-research-log
+description: "Keep a decision log while working on a research task: a `decisions.tsv` with one row per decision (what, why, evidence, result), appended with the bundled `scripts/log.sh`. Use on your own, without being asked, whenever you start or resume a research task: a data analysis, an experiment, or an investigation. Also /keep-a-research-log."
 ---
 
-# Show me your work
+# Keep a research log
 
 Keep one canonical log.
 
