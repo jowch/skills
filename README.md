@@ -3,8 +3,8 @@
 Claude Code skills, taken from Lauren Tan's
 [pstack](https://github.com/cursor/plugins/tree/main/pstack) as a baseline.
 Each runs only when called by its slash command, except `keep-a-decision-log`,
-which an agent starts on its own for a research task, and `how` and `why`,
-which an agent can also run on its own.
+which an agent starts on its own for a research task, and `teach`, `how`,
+`why` and `unslop`, which an agent can also run on its own.
 
 | Skill | What it does |
 |---|---|
