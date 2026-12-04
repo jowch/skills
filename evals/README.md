@@ -43,10 +43,11 @@ under the reference, which splits exactly into the reference's entropy plus
 the KL divergence. Rate scores are squared errors, which split the same way
 into posterior variance plus squared distance from the posterior mean. Because
 the reference is exact, the expected loss needs no draw of the truth, which is
-what makes a small sweep worth running: on 600 simulated worlds the paired
-difference between the oracle and a survey-only posterior had a standard
-deviation of 0.76 nats scored against the truth and 0.44 in expectation, so
-the same standard error takes about a third of the worlds. Arms are compared
+what makes a small sweep worth running: on 600 generated worlds the paired
+difference between the oracle and a survey-only posterior has a standard
+deviation of 0.82 nats scored against the truth and 0.58 in expectation, so
+the same standard error takes about half the worlds
+(`python3 evals/scenarios/hunch/difficulty.py` prints both). Arms are compared
 on the expected scores.
 
 [`scenarios/hunch-untold`](./scenarios/hunch-untold) is the same worlds with one

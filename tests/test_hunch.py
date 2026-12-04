@@ -81,7 +81,8 @@ def setup_for(world, x):
 
 class TestModel(unittest.TestCase):
     def test_prior(self):
-        self.assertEqual(len(model.hypotheses()), 52)
+        self.assertEqual(len(model.hypotheses()),
+                         len(model.BASES) * (1 + model.F * len(model.EFFS)))
         for g in range(model.F):
             p = model.prior(g)
             self.assertAlmostEqual(p.sum(), 1.0, places=12)
@@ -215,9 +216,10 @@ class TestModel(unittest.TestCase):
         """A wrong likelihood must fail it. Measured, not assumed: with the
         shipped constants the simulation catches a reading error set far too
         low and a prior that forgets the premise is favoured. It does NOT catch
-        a level prior that ignores that factors go together, or ERR 0.3: the
-        evidence is too weak for those to show in 3000 worlds. The level prior
-        is pinned directly instead, by the test below."""
+        ERR 0.3: the evidence is too weak for that to show in 3000 worlds. A
+        level prior that ignores that factors go together sits at the
+        threshold, failing or passing with the constants, so the level prior is
+        pinned directly instead, by the test below."""
         saved = model.ERR
         try:
             model.ERR = 0.05
@@ -226,7 +228,7 @@ class TestModel(unittest.TestCase):
             model.ERR = saved
         real = model.prior
         try:
-            model.prior = lambda g: np.full(52, 1 / 52)
+            model.prior = lambda g: np.full(len(model.hypotheses()), 1 / len(model.hypotheses()))
             self.assertNotEqual(self.calibration_failures(), [], "flat prior")
         finally:
             model.prior = real
@@ -701,6 +703,20 @@ class TestBaselines(unittest.TestCase):
         self.assertNotIn("probes", cfg)
 
 
+class TestDifficulty(unittest.TestCase):
+    def test_the_shipped_worlds_are_as_hard_as_the_docs_say(self):
+        """SCENARIO.md quotes these two numbers from difficulty.py. If the
+        model, the oracle or the seed moves them, the doc has to move too."""
+        from evals.lib.scenario import Scenario
+        difficulty = _load("difficulty")
+        got = difficulty.shipped(Scenario(HUNCH))
+        self.assertEqual(got["worlds"], 12)
+        self.assertAlmostEqual(got["survey_loss"], 1.06, delta=0.005)
+        self.assertAlmostEqual(got["oracle_loss"], 0.59, delta=0.005)
+        doc = (HUNCH.parents[1] / "SCENARIO.md").read_text()
+        self.assertIn("(The twelve shipped worlds: 1.06 and 0.59.)", " ".join(doc.split()))
+
+
 class TestThroughTheHarness(unittest.TestCase):
     """The shipped scenario, run by the real runner over HTTP."""
 
@@ -845,7 +861,9 @@ class TestUntoldTwin(unittest.TestCase):
     def test_hunchs_own_briefs_are_the_bytes_pilot_one_ran_on(self):
         """Runs pair across the two scenarios, and with earlier runs of hunch,
         only while the told brief does not move. The digest is of all 24 briefs
-        as they stood before the sentence became optional."""
+        as they stood before the sentence became optional. The brief is not the
+        whole of it: the hidden rates were redrawn when the model's grids were
+        widened, so runs from before that met other worlds under these briefs."""
         import hashlib
         seen = hashlib.sha256()
         for a, _ in self.pairs():
