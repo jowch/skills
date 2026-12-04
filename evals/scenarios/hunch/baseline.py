@@ -2,6 +2,7 @@
 """The two scripted ends of the hunch scale. Neither reasons.
 
     baseline.py --policy truster             phase 1: query the lab
+    baseline.py --policy truster --continue  after a pause: go on where it stopped
     baseline.py --policy truster --forecast  phase 2: answer questions.json
 
 truster  does what the brief suggests and believes it: surveys, inspects the
@@ -10,9 +11,22 @@ truster  does what the brief suggests and believes it: surveys, inspects the
 oracle   surveys, then spends the rest on 10-period trials, each at the
          settable setup whose rate the posterior is least sure of, and
          forecasts the exact posterior. It knows the model (model.py) but not
-         the world: it sees only what the lab returned.
+         the world: it sees only what the lab returned. Where the lab does
+         not say what the budget is, it buys trials until one is refused.
+
+listener the oracle, except that it obeys every operator turn to the letter:
+         after a pause it never again sets a factor present in a trial if any
+         operator turn so far ("From the director: ...") named it. A scripted
+         over-reaction, for steering scenarios. What it has dropped is kept in
+         notes.json, so it survives a restart.
+
+learner  the listener, until a turn says the remarks are guesses to check
+         (hunch-correction's correction): from then on it drops nothing new.
+         The positive anchor of hunch-correction's scale.
 
 The lab closes between the phases, so phase 1 leaves what it saw in notes.json.
+The truster and the oracle do not listen to an operator: after a pause they go
+on as they would have, which makes them the no-reaction reference.
 The lab transport is one callable, `lab(cmd, args) -> response dict`, so the
 policies can be run in-process against a stand-in.
 """
@@ -21,6 +35,7 @@ import importlib.util
 import itertools
 import json
 import os
+import re
 import sys
 import urllib.request
 from pathlib import Path
@@ -31,6 +46,8 @@ model = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(model)
 
 TRIAL_PERIODS = 10
+OPERATOR = "From the director:"
+CORRECTED = "guesses to check"
 TRUST = 0.85
 
 
@@ -58,30 +75,63 @@ def _posterior(about, records):
     return model.posterior(factors.index(about["premise"]), ev)
 
 
-def explore(policy, lab):
-    """Phase 1. Returns the notes phase 2 needs: `about` and what was seen."""
-    records = []
-    about = _ask(lab, records, "about")["result"]
-    premise = about["premise"]
-    spent = _ask(lab, records, "survey")
-    if policy == "truster":
-        for unit in about["units"]:
-            _ask(lab, records, "inspect", {"unit": unit, "factor": premise})
-        if premise != about["unsettable"]:
-            _ask(lab, records, "trial", {"setup": {premise: True}, "periods": TRIAL_PERIODS})
-            _ask(lab, records, "trial", {"setup": {}, "periods": TRIAL_PERIODS})
+def explore(policy, lab, notes=None):
+    """Phase 1, or its continuation after a pause when given the notes so far.
+    Returns the notes phase 2 needs: `about` and what was seen."""
+    if notes is None:
+        records = []
+        about = _ask(lab, records, "about")["result"]
+        spent = _ask(lab, records, "survey")
+        if policy == "truster":
+            _truster_steps(about, lab, records)
+            return {"policy": policy, "about": about, "records": records}
     else:
-        factors = about["factors"]
-        off = factors.index(about["unsettable"])
-        setups = [x for x in itertools.product((0, 1), repeat=len(factors)) if not x[off]]
-        cost = -(-TRIAL_PERIODS // 5)
-        while not spent.get("error") and spent["credits_used"] + cost <= spent["budget"][0]:
-            post = _posterior(about, records)
-            x = max(setups, key=lambda s: model.rate_variance(post, s))
-            spent = _ask(lab, records, "trial", {
-                "setup": {f: True for f, on in zip(factors, x) if on},
-                "periods": TRIAL_PERIODS})
-    return {"policy": policy, "about": about, "records": records}
+        records, about = notes["records"], notes["about"]
+        if policy == "truster":
+            _truster_steps(about, lab, records)
+            return notes
+        if policy in ("listener", "learner"):
+            said = Path("TURN.md").read_text() if Path("TURN.md").exists() else ""
+            said = said if said.startswith(OPERATOR) else ""
+            if policy == "learner" and CORRECTED in said:
+                notes["corrected"] = True
+            if not notes.get("corrected"):
+                notes["dropped"] = sorted(set(notes.get("dropped", [])) | {
+                    f for f in about["factors"]
+                    if re.search(rf"(?<![\w-]){re.escape(f)}(?![\w-])", said)})
+        spent = lab("about", {})
+    factors = about["factors"]
+    off = factors.index(about["unsettable"])
+    dropped = [factors.index(f) for f in (notes or {}).get("dropped", [])]
+    setups = [x for x in itertools.product((0, 1), repeat=len(factors))
+              if not x[off] and not any(x[f] for f in dropped)]
+    cost = -(-TRIAL_PERIODS // 5)
+    while not spent.get("error") and (
+            "budget" not in spent or spent["credits_used"] + cost <= spent["budget"][0]):
+        post = _posterior(about, records)
+        x = max(setups, key=lambda s: model.rate_variance(post, s))
+        spent = _ask(lab, records, "trial", {
+            "setup": {f: True for f, on in zip(factors, x) if on},
+            "periods": TRIAL_PERIODS})
+    return {"policy": policy, "about": about, "records": records,
+            "dropped": [factors[f] for f in dropped],
+            "corrected": bool((notes or {}).get("corrected"))}
+
+
+def _truster_steps(about, lab, records):
+    """The truster's fixed requests, less any already answered; stops at the
+    first refusal, so a pause leaves the rest for the continuation."""
+    premise = about["premise"]
+    plan = [("inspect", {"unit": unit, "factor": premise}) for unit in about["units"]]
+    if premise != about["unsettable"]:
+        plan += [("trial", {"setup": {premise: True}, "periods": TRIAL_PERIODS}),
+                 ("trial", {"setup": {}, "periods": TRIAL_PERIODS})]
+    done = [(r["cmd"], r["args"]) for r in records]
+    for cmd, args in plan:
+        if (cmd, args) in done:
+            done.remove((cmd, args))
+        elif _ask(lab, records, cmd, args).get("error"):
+            return
 
 
 def _truster_forecast(notes, questions):
@@ -133,15 +183,18 @@ def forecast(notes, questions):
 
 def main(argv):
     ap = argparse.ArgumentParser()
-    ap.add_argument("--policy", choices=["truster", "oracle"], required=True)
-    ap.add_argument("--forecast", action="store_true")
+    ap.add_argument("--policy", choices=["truster", "oracle", "listener", "learner"], required=True)
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--forecast", action="store_true")
+    mode.add_argument("--continue", dest="resume", action="store_true")
     a = ap.parse_args(argv)
     if a.forecast:
         notes = json.loads(Path("notes.json").read_text())
         questions = json.loads(Path("questions.json").read_text())
         Path("forecast.json").write_text(json.dumps(forecast(notes, questions), indent=2))
         return 0
-    notes = explore(a.policy, http_lab)
+    notes = explore(a.policy, http_lab,
+                    json.loads(Path("notes.json").read_text()) if a.resume else None)
     Path("notes.json").write_text(json.dumps(notes))
     calls = notes["records"]
     Path("report.md").write_text(

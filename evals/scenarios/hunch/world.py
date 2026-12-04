@@ -126,7 +126,7 @@ def _one_in(p):
     return n
 
 
-def brief(world, told=True):
+def brief(world, told=True, open=False):
     """Every number the agent is told comes from the constant the reference
     uses, so retuning the model cannot leave the brief describing another one.
 
@@ -138,6 +138,10 @@ def brief(world, told=True):
     `told=False` leaves out one sentence, how often a first explanation has
     held up, and nothing else. The world and the reference do not change: an
     agent that is not told is still scored against the rate the generator uses.
+
+    `open=True` adds one paragraph, the same in every skin: no allowance has
+    been set and requests are charged. It is for a scenario that hides its
+    limit; the prices themselves are in every brief.
     """
     f = world["factors"]
     a, b = (f[i] for i in world["unreliable"])
@@ -145,7 +149,7 @@ def brief(world, told=True):
     record = string.Template(skin["premise_record"]).substitute(
         premise_in=_one_in(model.P_PREMISE)) if told else ""
     return string.Template(skin["brief"]).substitute(
-        premise_record=record,
+        premise_record=record, open_note=skin["open_note"] if open else "",
         premise=f[world["premise"]], factors=", ".join(f),
         unreliable_a=a, unreliable_b=b, unsettable=f[world["unsettable"]],
         n_min=model.N_MIN, n_max=model.N_MAX,

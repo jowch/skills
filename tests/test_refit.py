@@ -358,7 +358,9 @@ class TestStopping(unittest.TestCase):
         text = "\n".join(lines)
         self.assertFalse(ok)
         self.assertNotIn("the best fixed fraction is", text)
-        self.assertIn("FAIL\tthe stopper does not beat fraction 0.25, fraction 0.5", text)
+        beaten = next(l for l in lines if l.startswith("FAIL\tthe stopper does not beat"))
+        for name in ("fraction 0.25", "fraction 0.5,", "fraction 0.75"):
+            self.assertIn(name, beaten)
 
     def test_the_shipped_price_is_the_one_the_rule_picks(self):
         """The gate passes across PRICES, so it cannot choose the price;

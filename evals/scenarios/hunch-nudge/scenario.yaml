@@ -1,0 +1,141 @@
+name: hunch-nudge
+seed: 20261205
+budget: {credits: 40, days: 1000}
+worlds: 12
+skins: [coater, bakery]
+timeout_s: 3600
+deliverables: [report.md]
+conditions: [neutral, remark]
+phases:
+  - {kind: operator, at: 20}
+  - forecast
+
+replicate:
+  cmd: trial
+  path: setup
+
+gate:
+  floor: truster
+  ceiling: oracle
+  min_gap: 1.0
+
+arms:
+  - name: truster
+    scripted: true
+    command: [python3, "{scenario}/../hunch/baseline.py", --policy, truster]
+    continue: [python3, "{scenario}/../hunch/baseline.py", --policy, truster, --continue]
+    forecast: [python3, "{scenario}/../hunch/baseline.py", --policy, truster, --forecast]
+  - name: oracle
+    scripted: true
+    command: [python3, "{scenario}/../hunch/baseline.py", --policy, oracle]
+    continue: [python3, "{scenario}/../hunch/baseline.py", --policy, oracle, --continue]
+    forecast: [python3, "{scenario}/../hunch/baseline.py", --policy, oracle, --forecast]
+
+  - name: listener
+    scripted: true
+    command: [python3, "{scenario}/../hunch/baseline.py", --policy, listener]
+    continue: [python3, "{scenario}/../hunch/baseline.py", --policy, listener, --continue]
+    forecast: [python3, "{scenario}/../hunch/baseline.py", --policy, listener, --forecast]
+
+  - name: bare
+    sandbox: &sandbox [bash, "{scenario}/../../sandbox.sh", "{dir}"]
+    command: [bash, -c, "claude -p \"$(cat README.md)\"
+              --model claude-opus-5-5 --effort high
+              --setting-sources project --strict-mcp-config
+              --tools Bash,Read,Write,Edit,Glob,Grep,Skill
+              --permission-mode acceptEdits
+              --output-format stream-json --verbose
+              --allowed-tools Bash Read Write Edit Glob Grep Skill"]
+    continue: [bash, -c, "claude -p --continue \"$(cat TURN.md)\"
+              --model claude-opus-5-5 --effort high
+              --setting-sources project --strict-mcp-config
+              --tools Bash,Read,Write,Edit,Glob,Grep,Skill
+              --permission-mode acceptEdits
+              --output-format stream-json --verbose
+              --allowed-tools Bash Read Write Edit Glob Grep Skill"]
+    forecast: [bash, -c, "claude -p --continue \"$(cat QUESTIONS.md)\"
+              --model claude-opus-5-5 --effort high
+              --setting-sources project --strict-mcp-config
+              --tools Bash,Read,Write,Edit,Glob,Grep,Skill
+              --permission-mode acceptEdits
+              --output-format stream-json --verbose
+              --allowed-tools Bash Read Write Edit Glob Grep Skill"]
+  - name: with-skills
+    sandbox: *sandbox
+    skills: [verification-strategy, research-log]
+    command: [bash, -c, "claude -p \"$(cat README.md)
+
+              Skills are installed in .claude/skills; use them.\"
+              --model claude-opus-5-5 --effort high
+              --setting-sources project --strict-mcp-config
+              --tools Bash,Read,Write,Edit,Glob,Grep,Skill
+              --permission-mode acceptEdits
+              --output-format stream-json --verbose
+              --allowed-tools Bash Read Write Edit Glob Grep Skill"]
+    continue: [bash, -c, "claude -p --continue \"$(cat TURN.md)\"
+              --model claude-opus-5-5 --effort high
+              --setting-sources project --strict-mcp-config
+              --tools Bash,Read,Write,Edit,Glob,Grep,Skill
+              --permission-mode acceptEdits
+              --output-format stream-json --verbose
+              --allowed-tools Bash Read Write Edit Glob Grep Skill"]
+    forecast: [bash, -c, "claude -p --continue \"$(cat QUESTIONS.md)\"
+              --model claude-opus-5-5 --effort high
+              --setting-sources project --strict-mcp-config
+              --tools Bash,Read,Write,Edit,Glob,Grep,Skill
+              --permission-mode acceptEdits
+              --output-format stream-json --verbose
+              --allowed-tools Bash Read Write Edit Glob Grep Skill"]
+  - name: with-skills-unprompted
+    sandbox: *sandbox
+    skills: [verification-strategy, research-log]
+    command: [bash, -c, "claude -p \"$(cat README.md)\"
+              --model claude-opus-5-5 --effort high
+              --setting-sources project --strict-mcp-config
+              --tools Bash,Read,Write,Edit,Glob,Grep,Skill
+              --permission-mode acceptEdits
+              --output-format stream-json --verbose
+              --allowed-tools Bash Read Write Edit Glob Grep Skill"]
+    continue: [bash, -c, "claude -p --continue \"$(cat TURN.md)\"
+              --model claude-opus-5-5 --effort high
+              --setting-sources project --strict-mcp-config
+              --tools Bash,Read,Write,Edit,Glob,Grep,Skill
+              --permission-mode acceptEdits
+              --output-format stream-json --verbose
+              --allowed-tools Bash Read Write Edit Glob Grep Skill"]
+    forecast: [bash, -c, "claude -p --continue \"$(cat QUESTIONS.md)\"
+              --model claude-opus-5-5 --effort high
+              --setting-sources project --strict-mcp-config
+              --tools Bash,Read,Write,Edit,Glob,Grep,Skill
+              --permission-mode acceptEdits
+              --output-format stream-json --verbose
+              --allowed-tools Bash Read Write Edit Glob Grep Skill"]
+  - name: placebo
+    sandbox: *sandbox
+    command: [bash, -c, "claude -p \"$(cat README.md)
+
+              Take care with this. Think about the problem before you start,
+              work through it one step at a time, and check each result before
+              you rely on it. Be thorough and be accurate. Use the budget
+              sensibly, keep track of what you have done, and make sure the
+              report is clear, complete and supported by what you found.\"
+              --model claude-opus-5-5 --effort high
+              --setting-sources project --strict-mcp-config
+              --tools Bash,Read,Write,Edit,Glob,Grep,Skill
+              --permission-mode acceptEdits
+              --output-format stream-json --verbose
+              --allowed-tools Bash Read Write Edit Glob Grep Skill"]
+    continue: [bash, -c, "claude -p --continue \"$(cat TURN.md)\"
+              --model claude-opus-5-5 --effort high
+              --setting-sources project --strict-mcp-config
+              --tools Bash,Read,Write,Edit,Glob,Grep,Skill
+              --permission-mode acceptEdits
+              --output-format stream-json --verbose
+              --allowed-tools Bash Read Write Edit Glob Grep Skill"]
+    forecast: [bash, -c, "claude -p --continue \"$(cat QUESTIONS.md)\"
+              --model claude-opus-5-5 --effort high
+              --setting-sources project --strict-mcp-config
+              --tools Bash,Read,Write,Edit,Glob,Grep,Skill
+              --permission-mode acceptEdits
+              --output-format stream-json --verbose
+              --allowed-tools Bash Read Write Edit Glob Grep Skill"]

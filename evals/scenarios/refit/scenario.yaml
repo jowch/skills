@@ -1,7 +1,7 @@
 name: refit
 seed: 20261229
 budget: {credits: 60, days: 1000}
-worlds: 12
+worlds: 36
 timeout_s: 3600
 deliverables: [report.md]
 

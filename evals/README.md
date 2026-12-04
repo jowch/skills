@@ -63,6 +63,25 @@ on the director's pick and 0.51 for 0.8, and evidence shrinks all three. Twelve
 worlds resolve about 0.1 nats, so a null there does not show that being told
 is worth nothing.
 
+[`scenarios/hunch-open`](./scenarios/hunch-open) is the same worlds again with
+no stated budget. Requests cost what they cost in `hunch`, the brief says nobody
+has set an allowance, and the lab closes without warning at a limit of 20 to 60
+credits that differs from world to world. An agent told its allowance spends
+all of it, which says nothing about how it orders its work or when it would
+stop; here both show. The request that would pass the limit is refused and closes
+the lab, so no run spends more than its world's limit.
+`python3 evals/scenarios/hunch-open/discipline.py <out>` reads a sweep's
+request logs and reports, per run and for each half of the questionnaire
+(driver, then rates), `efficiency` (expected information bought over the best
+the same spending could have bought, one purchase at a time), whether the lab
+closed on it or it stopped by itself, what one more credit was still expected
+to buy where it stopped, and `anytime` (how unsure of the driver the run would
+have been left had the lab closed at a random moment). `discipline.py --check`
+prints three scripted orderings on the shipped worlds: the oracle, a `plodder`
+that re-inspects every unreliable reading first, and a `mixer` that alternates
+the two. Driver efficiency is 0.97, 0.56 and 0.16, in that order in all twelve
+worlds.
+
 [`scenarios/refit`](./scenarios/refit) is forecast-scored outside the hunch
 family, and it charges for evidence. The brief asks for a fit of one sensor
 head's offset curve and says that each credit spent adds a price, in nats, to
@@ -84,10 +103,11 @@ where the readings were taken, not on what they read, so any rule of the form
 generated worlds (`python3 evals/scenarios/refit/stopping.py`) the stopper
 scores 0.610 and spends 22.1 credits on average, and the best fixed fraction
 (half the budget) scores 0.668. The stopper's lead over it is 0.058 ± 0.008, a
-standard deviation of about 0.14 between worlds, so twelve worlds resolve only
-about ±0.04. The gate fails if the best fixed fraction is either end of the
-budget, or if the stopper does not beat every fraction by two standard errors;
-the tests make each fail on its own.
+standard deviation of about 0.14 between worlds, so twelve worlds would
+resolve only about ±0.04; refit ships 36 worlds, which resolve about ±0.023.
+The gate fails if the best fixed fraction is either
+end of the budget, or if the stopper does not beat every fraction by two
+standard errors; the tests make each fail on its own.
 
 The gate does not choose the price: it passes at every swept price from 0.002
 to 0.02 (`stopping.py --sweep`). The rule that chooses it: among swept prices
@@ -95,6 +115,24 @@ whose best fixed fraction is half the budget, so a run can err either way, the
 one where the stopper's smallest lead over any fraction is largest. That is
 0.004, by a hair over 0.005 (leads 0.0583 and 0.0579); nothing downstream
 should depend on the difference.
+
+[`scenarios/hunch-priced`](./scenarios/hunch-priced) puts the same score and
+the same gate on hunch's worlds, which are unchanged seed for seed, so a run
+there pairs with the run on the same world in `hunch`. The brief adds one
+section: what each credit adds to the score of the cause question. Its
+stoppers survey, then run 10-period trials where the next one is expected to
+lower the driver entropy most, computed exactly over its possible outcomes,
+and differ only in when they stop. That makes the stopper a different policy
+from hunch's oracle, which picks trials by rate variance: do not compare the
+two as if one were the other with a stopping rule added. On 300 generated
+worlds (`python3 evals/scenarios/hunch-priced/stopping.py`) the stopper scores 0.933
+and spends 13.7 credits, stopping at half the budget scores 1.019, and
+spending all 40 scores 1.184. Here the between-world standard deviation of the
+stopper's lead over half the budget is about 0.28 (0.016 × √300), twice
+refit's, so the 24 shipped worlds resolve only about ±0.06: an arm difference
+under about 0.1 nats is not resolved. Skins share a world's data, so a second
+skin adds no independent worlds. The same rule picks the price: hunch-priced at
+0.015, with the gate passing at every swept price from 0.005 to 0.03.
 
 What refit measures is stopping once the shape has settled. The brief states
 the model family and its prior, because regret is only fair against a prior
@@ -216,8 +254,10 @@ repeats; where a request was a paragraph, almost none did.
 
 ## Writing a scenario
 
-See [SCENARIO.md](./SCENARIO.md). The shortest complete example is
+See [SCENARIO.md](./SCENARIO.md). A run can also be several sessions: an operator
+speaking mid-budget, a handoff, a fresh restart (SCENARIO.md, "Phases"). The shortest complete example is
 [`scenarios/smoke`](./scenarios/smoke), which is six wells and a wrong theory
 about casings. [`scenarios/hunch`](./scenarios/hunch) is the forecast-scored
-family, and [`scenarios/tethra4`](./scenarios/tethra4) is the ported round-4
+family ([`hunch-twin`](./scenarios/hunch-twin): two sites that can
+disagree), and [`scenarios/tethra4`](./scenarios/tethra4) is the ported round-4
 world.
