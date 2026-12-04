@@ -1,6 +1,6 @@
 ---
 name: how
-description: "Use for \"how does X work\": how a method, analysis or pipeline works, step by step (what goes in, what each step does to the data, what it assumes, what comes out), and how the code that implements it is put together. Use when the user asks, or on your own before changing or building on an analysis you don't know well. Use why for motivation."
+description: "Use for \"how does X work\" about a method, analysis or pipeline. Use when the user asks, or on your own before changing or building on an analysis you don't know well. Use why for motivation."
 ---
 
 # How
