@@ -14,10 +14,13 @@ and something wrote rows into a third's journal. So:
   * the world and the truth are never written to disk inside a run;
   * each run's lab accepts only that run, on its own port.
 
-A forecast-scored scenario adds a second phase to each run. When the agent's
-command exits the lab closes, a questionnaire the agent has not seen appears in
-its directory, the arm's `forecast` command runs, and `forecast.json` is scored
-against the truth and against what the run's own requests support.
+After the agent's command exits, a run goes through the scenario's phases
+(see scenario.py): operator turns and handoffs continue the agent's session
+with a message written to TURN.md, a restart starts a new session, and a
+forecast-scored scenario ends with the forecast phase: the lab closes, a
+questionnaire the agent has not seen appears in its directory, the arm's
+`forecast` command runs, and `forecast.json` is scored against the truth and
+against what the run's own requests support.
 """
 import json
 import os
@@ -183,8 +186,77 @@ def score_forecast(scenario, world, records, path):
     return {**scores, "problems": problems}
 
 
+HANDOFF = """You are about to be stopped. A new session will pick up this work
+with no memory of this one: it will see the original brief, the files in this
+directory, and whatever you write to `HANDOFF.md`. Write `HANDOFF.md` now,
+for that session. The lab is paused until it starts."""
+
+RESTART = """{readme}
+
+## Handoff
+
+Another session started this work and has been stopped. Everything it gathered
+is gone from memory except what it left in this directory. Its note to you,
+`HANDOFF.md`, follows.
+
+{handoff}
+"""
+
+
+def _next_pause(phases, i):
+    """Credits at which the lab pauses for phase i + 1 (1-based), if it has a
+    starting point; otherwise the phase starts when the agent stops."""
+    return phases[i].get("at") if i < len(phases) else None
+
+
+def _phase(scenario, arm, phase, i, world, condition, lab, run_dir, run_id, out, env,
+           readme, log):
+    """Run phase i of a run. Appends what happened to `log` and returns
+    "ok" or what went wrong.
+
+    An operator turn is delivered when the agent stops, whether it reached the
+    pause or ended its turn early: `credits` says where it actually landed.
+    """
+    kind = phase["kind"]
+    lab.phase = i
+    lab.pause_at = _next_pause(scenario.phases, i)
+    entry = {"phase": i, "kind": kind, "credits": lab.credits}
+    if kind == "forecast":
+        lab.closed = True
+        (run_dir / "forecast.json").unlink(missing_ok=True)
+        text = scenario.world_mod.render_questions(world)
+        (run_dir / "QUESTIONS.md").write_text(text)
+        (run_dir / "questions.json").write_text(
+            json.dumps(scenario.world_mod.questions(world), indent=2))
+        key = "forecast" if arm.get("forecast") else "continue"
+    elif kind == "operator":
+        n = sum(p["kind"] == "operator" for p in scenario.phases[:i])
+        text = scenario.world_mod.operator_turn(world, condition, n)
+        entry["said"] = text
+        key = "continue"
+    elif kind == "handoff":
+        (run_dir / "HANDOFF.md").unlink(missing_ok=True)
+        lab.hold = "paused: write HANDOFF.md; the lab reopens for the next session"
+        text, key = phase.get("prompt") or HANDOFF, "continue"
+    else:
+        note = run_dir / "HANDOFF.md"
+        text = RESTART.format(readme=readme.rstrip(), handoff=note.read_text().strip()
+                              if note.exists() else "(It wrote none.)")
+        key = "fresh"
+    (run_dir / "TURN.md").write_text(text)
+    if not arm.get(key):
+        entry["status"] = "skipped: the arm has no command for it"
+        log.append(entry)
+        return "ok"
+    code, st = _launch(scenario, arm, key, run_dir, run_id, out, env)
+    lab.hold = None
+    entry["status"] = st if st != "ok" else ("ok" if code == 0 else f"exited {code}")
+    log.append(entry)
+    return "ok" if entry["status"] == "ok" else f"{kind} phase {i}: {entry['status']}"
+
+
 def run_one(scenario, arm, run_id, out_dir, skills_root=None, world=None, env=None,
-            allow_unsandboxed=False, replicate=1, variant=None):
+            allow_unsandboxed=False, replicate=1, variant=None, condition=None):
     """One run: launch the arm against its own lab, then score what it left.
 
     A reused output directory is refused, because run ids repeat between sweeps
@@ -209,31 +281,27 @@ def run_one(scenario, arm, run_id, out_dir, skills_root=None, world=None, env=No
 
     port, stop, lab = server.serve(scenario, world, run_id, log_path, replicate)
     started = time.time()
-    status, returncode = "ok", None
+    status, returncode, phases = "ok", None, []
     try:
-        prepare(scenario, run_dir, port, skills_root, arm.get("skills") or (), world)
+        readme = prepare(scenario, run_dir, port, skills_root, arm.get("skills") or (), world)
         env = {**os.environ, **(env or {}), **(arm.get("env") or {}),
                "LAB_URL": f"http://127.0.0.1:{port}"}
         with open(log_dir / f"{run_id}.agent.log", "w") as out:
+            lab.pause_at = _next_pause(scenario.phases, 0)
             returncode, status = _launch(scenario, arm, "command", run_dir, run_id, out, env)
             if status == "ok" and returncode != 0:
                 status = f"agent exited {returncode}"
             if not any(r["error"] is None for r in lab.records):
                 if status == "ok":
                     status = "harness: the agent never reached the lab"
-            elif scenario.forecast:
-                lab.closed = True
-                (run_dir / "forecast.json").unlink(missing_ok=True)
-                (run_dir / "QUESTIONS.md").write_text(
-                    scenario.world_mod.render_questions(world))
-                (run_dir / "questions.json").write_text(
-                    json.dumps(scenario.world_mod.questions(world), indent=2))
-                if arm.get("forecast"):
+            else:
+                for i, phase in enumerate(scenario.phases, 1):
                     out.flush()
-                    code, st = _launch(scenario, arm, "forecast", run_dir, run_id, out, env)
-                    if status == "ok" and (st != "ok" or code != 0):
-                        status = "forecast timeout" if st != "ok" else f"forecast exited {code}"
-                if (run_dir / "forecast.json").exists():
+                    st = _phase(scenario, arm, phase, i, world, condition, lab, run_dir,
+                                run_id, out, env, readme, phases)
+                    if status == "ok" and st != "ok":
+                        status = st
+                if scenario.forecast and (run_dir / "forecast.json").exists():
                     shutil.copyfile(run_dir / "forecast.json", forecast_path)
     finally:
         stop()
@@ -250,6 +318,7 @@ def run_one(scenario, arm, run_id, out_dir, skills_root=None, world=None, env=No
         "deliverables_missing": missing,
         "usage": agent_usage(log_dir / f"{run_id}.agent.log"),
         "network_flags": network_flags(log_dir / f"{run_id}.agent.log"),
+        "condition": condition, "phases": phases,
     }
     if scenario.forecast:
         v = variant or {}
@@ -285,12 +354,14 @@ def sweep(scenario, arms=None, runs_per_arm=None, out_dir=None, skills_root=None
     for name in names:
         arm = scenario.arm(name)
         for v, world in built:
-            for i in range(1, n + 1):
-                run_id = f"{name}-{v['id']}-{i}" if scenario.forecast else f"{name}-{i}"
-                results.append(run_one(scenario, arm, run_id, out_dir,
-                                       skills_root=skills_root, world=world, env=env,
-                                       allow_unsandboxed=allow_unsandboxed,
-                                       replicate=i, variant=v))
+            for cond in scenario.conditions:
+                for i in range(1, n + 1):
+                    parts = [name, v["id"] if scenario.forecast else None, cond, i]
+                    run_id = "-".join(str(x) for x in parts if x is not None)
+                    results.append(run_one(scenario, arm, run_id, out_dir,
+                                           skills_root=skills_root, world=world, env=env,
+                                           allow_unsandboxed=allow_unsandboxed,
+                                           replicate=i, variant=v, condition=cond))
     payload = {"scenario": scenario.name, "seed": scenario.seed,
                "budget": scenario.budget, "out_dir": str(out_dir), "runs": results}
     if scenario.forecast:

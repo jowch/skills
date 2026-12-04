@@ -7,7 +7,8 @@ checks. Anything a model judged goes in a third table, clearly labelled, so it
 is never confused with the first two.
 
 A forecast-scored sweep adds its own section: the forecast scores per run,
-their means per arm, and each arm's paired difference from the first arm.
+their means per arm, and each arm's paired difference from the first arm. An
+arm run under several conditions appears once per condition, as arm/condition.
 """
 import math
 
@@ -15,6 +16,12 @@ from .forecast import SCORES
 
 PAIRED = ["driver_expected_loss", "driver_regret", "driver_ref_entropy",
           "rate_expected_loss", "rate_regret", "rate_ref_var"]
+
+
+def _arm(r):
+    """An arm under a condition is compared as an arm of its own, so the paired
+    difference between two conditions of one arm is the condition's effect."""
+    return r["arm"] if r.get("condition") is None else f"{r['arm']}/{r['condition']}"
 
 
 def _probe_names(runs):
@@ -52,10 +59,10 @@ def paired(runs, arm, base, score):
     selected sample.  -> (mean | None, se | None, n, dropped)"""
     by, world, ran = {}, {}, set()
     for r in runs:
-        if r["arm"] in (arm, base):
+        if _arm(r) in (arm, base):
             ran.add(r["variant"])
         if "error" not in r["forecast"]:
-            by.setdefault((r["arm"], r["variant"]), []).append(r["forecast"][score])
+            by.setdefault((_arm(r), r["variant"]), []).append(r["forecast"][score])
             world[r["variant"]] = r.get("world_seed", r["variant"])
     both = [v for v in ran if (arm, v) in by and (base, v) in by]
     per_world = {}
@@ -92,12 +99,12 @@ def forecast_section(runs):
 
     arms = []
     for r in runs:
-        if r["arm"] not in arms:
-            arms.append(r["arm"])
+        if _arm(r) not in arms:
+            arms.append(_arm(r))
     lines += ["### Mean by arm", ""]
     rows = []
     for a in arms:
-        mine = [r["forecast"] for r in runs if r["arm"] == a]
+        mine = [r["forecast"] for r in runs if _arm(r) == a]
         scored = [f for f in mine if "error" not in f]
         rows.append([a, len(scored), len(mine) - len(scored)]
                     + [f"{_mean([f[s] for f in scored]):.3f}" if scored else "—"

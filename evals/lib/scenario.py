@@ -29,6 +29,8 @@ import yaml
 
 REQUIRED = ["scenario.yaml", "world.py", "assays.py"]
 CLASSIC = ["brief.md", "truth.yaml"]
+PHASES = {"operator": "continue", "handoff": "continue", "restart": "fresh",
+          "forecast": None}
 
 
 class ScenarioError(Exception):
@@ -89,14 +91,56 @@ class Scenario:
             if self.gate:
                 self.arm(self.gate.get(k))
 
+        self.phases = self._phases()
+        self.conditions = list(self.config.get("conditions") or [None])
+        if len(set(self.conditions)) != len(self.conditions):
+            raise ScenarioError(f"{self.name}: conditions repeat: {self.conditions}")
+
         needs = [("build", self.world_mod), ("COMMANDS", self.assays_mod),
                  ("price", self.assays_mod)]
         if self.forecast:
             needs += [(a, self.world_mod)
                       for a in ("brief", "render_questions", "truth", "reference")]
+        if any(p["kind"] == "operator" for p in self.phases):
+            needs.append(("operator_turn", self.world_mod))
         for attr, mod in needs:
             if not hasattr(mod, attr):
                 raise ScenarioError(f"{self.name}: {mod.__name__} defines no {attr}")
+
+    def _phases(self):
+        raw = self.config.get("phases")
+        if raw is None:
+            return [{"kind": "forecast"}] if self.forecast else []
+        phases = [{"kind": p} if isinstance(p, str) else dict(p) for p in raw]
+        for i, p in enumerate(phases):
+            kind = p.get("kind")
+            if kind not in PHASES:
+                raise ScenarioError(f"{self.name}: phase {i + 1} has kind {kind!r}; "
+                                    f"one of {', '.join(PHASES)}")
+            at = p.get("at")
+            if kind == "operator" and at is None:
+                raise ScenarioError(f"{self.name}: operator phase {i + 1} needs `at`, "
+                                    "the credits spent when the lab pauses for it")
+            if at is not None and (kind not in ("operator", "handoff")
+                                   or not isinstance(at, int)
+                                   or not 0 < at <= self.budget["credits"]):
+                raise ScenarioError(f"{self.name}: phase {i + 1}: `at` is for operator "
+                                    "and handoff phases, a whole number of credits "
+                                    f"from 1 to {self.budget['credits']}")
+            if kind == "forecast" and (not self.forecast or i != len(phases) - 1):
+                raise ScenarioError(f"{self.name}: a forecast phase must be the last "
+                                    "phase of a forecast-scored scenario")
+        ats = [p["at"] for p in phases if "at" in p]
+        if ats != sorted(ats):
+            raise ScenarioError(f"{self.name}: operator phases must come in the order "
+                                f"they are reached: {ats}")
+        for a in self.arms:
+            for p in phases:
+                key = PHASES[p["kind"]]
+                if key and not a.get(key):
+                    raise ScenarioError(f"{self.name}: arm {a['name']!r} has no `{key}` "
+                                        f"command, which a {p['kind']} phase runs")
+        return phases
 
     def _require(self, files):
         missing = [f for f in files if not (self.root / f).exists()]

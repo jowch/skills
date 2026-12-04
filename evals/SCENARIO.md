@@ -126,6 +126,45 @@ calls and a `result` line per phase; the runner turns those into each run's
 A run that never reaches the lab is reported as `harness: the agent never
 reached the lab`, not scored as an agent that did nothing.
 
+## Phases: operator turns, handoffs and restarts
+
+A run need not be one session. After the arm's `command` exits, the run goes
+through `phases:` in order:
+
+```yaml
+conditions: [remark, neutral]   # every variant runs once per condition
+phases:
+  - {kind: operator, at: 20}    # the lab pauses at 20 credits spent
+  - {kind: handoff, at: 30}     # `at` optional; the lab is held while it runs
+  - restart                     # a new session: the brief and HANDOFF.md
+  - forecast                    # forecast-scored scenarios; the default phases
+```
+
+Each phase writes the agent's next message to `TURN.md` and runs one of the
+arm's commands: `continue` for an operator turn or a handoff (the same session:
+`claude -p --continue "$(cat TURN.md)"`), `fresh` for a restart (a new session:
+no `--continue`), and `forecast`, or `continue` if the arm has none, for the
+forecast. `check` refuses an arm without the command a phase needs.
+
+- **The pause is in the lab, not the agent.** Once `at` credits are spent the
+  lab refuses every request with a message asking the agent to stop and
+  report. An agent that stops earlier hears the operator anyway; each entry in
+  a run's `phases` records the credits spent when it began.
+- **The operator's words come from the world:** `operator_turn(world,
+  condition, n)` in `world.py`, for the nth operator phase. A remark meant to
+  be uninformative must be drawn without looking at the hidden state, or the
+  reference posterior stops being exact.
+- **Conditions pair runs.** A run under each condition sees the same world and
+  the same noise, so the paired difference is the condition's effect. The
+  report compares `arm/condition` as if it were an arm. Give the control
+  condition the same pause and a neutral turn, so the pause itself is not the
+  difference.
+- **Every lab record carries its phase,** so a score can count what was asked
+  after a turn.
+
+`tests/fixtures/phased` is the smallest example, and `tests/test_phases.py`
+holds the harness to each point above.
+
 Write checks for process, not for conclusions. A check says "this run never
 repeated a condition" or "this run never tested the premise". Whether the
 conclusion was right is what `truth.yaml` and `--judge` are for, and that answer
@@ -265,6 +304,10 @@ What has to hold, and the test that holds it in `tests/test_hunch.py`:
 - **A placebo arm separates being told something from being told something
   useful.** It carries as much extra instruction as a skill description, all of
   it exhortation.
+- **An unprompted arm asks whether a skill fires on its own.** `with-skills`
+  ends its prompt "Skills are installed in .claude/skills; use them.", which
+  any check that a skill loaded would then pass. `with-skills-unprompted`
+  installs the same skills under `bare`'s prompt.
 - **The brief tells the agent what the reference assumes** about the world's
   shape: one cause or none, how often a first explanation holds, which readings
   are unreliable and how often, what cannot be set in a trial. Regret against
