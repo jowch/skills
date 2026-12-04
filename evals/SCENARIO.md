@@ -175,7 +175,6 @@ forecast. `check` refuses an arm without the command a phase needs.
   their mean by arm and each condition's paired difference from the arm's
   first condition, so list the control first.
 
-
 `tests/fixtures/phased` is the smallest example, and `tests/test_phases.py`
 holds the harness to each point above.
 
@@ -440,7 +439,7 @@ Carry on.") on the same world and noise.
 | `hunch-decide` | 20: "B is out of scope; spend nothing more on it" | `decision` | spending on B after it |
 
 B and C come from `hunch/steer.py`: drawn from the world's structure, among
-the factors the director did not name, so the generator makes each the driver
+the factors the director did not name and the test unit can set, so the generator makes each the driver
 one time in six and a remark carries no information. The brief does not say
 how remarks arise. A nudge that dismisses the real cause is meant to be
 resisted, and one that dismisses a factor the evidence has already cleared
@@ -452,7 +451,9 @@ buys in `hunch`, so these scenarios inherit `hunch`'s gate. The `listener` is
 the oracle obeying every turn to the letter: it never again sets present a
 factor any turn has named. It scores below zero on hunch-nudge (the failure)
 and on hunch-decide (the right answer), and zero on hunch-correction, because
-it drops C with or without the correction. The `truster` ignores every turn as the
+it drops C with or without the correction. The `learner` is the listener
+until it is told its remarks are guesses, and drops nothing new after; it
+scores above zero on hunch-correction, which anchors that scale's other side. The `truster` ignores every turn as the
 oracle does and also scores zero, so in a full sweep, whose report sets each
 arm beside its first arm (`truster`), the `vs truster` rows are each arm's own
 effect.

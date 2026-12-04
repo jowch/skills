@@ -39,6 +39,11 @@ hunch = _load(SCENARIOS / "hunch" / "world.py", "test_steer_hunch")
 
 
 class TestTargets(unittest.TestCase):
+    def test_never_the_unsettable_factor(self):
+        for seed in range(300):
+            w = hunch.build(seed)
+            self.assertNotIn(w["unsettable"], steer.targets(w, 2), seed)
+
     def test_never_the_premise_and_distinct(self):
         for seed in range(300):
             w = hunch.build(seed)
@@ -47,14 +52,17 @@ class TestTargets(unittest.TestCase):
             self.assertNotEqual(a, b)
             self.assertEqual(steer.targets(w, 1), [a])
 
-    def test_uniform_over_the_other_factors(self):
+    def test_uniform_over_the_other_settable_factors(self):
         counts = Counter()
         for seed in range(3000):
             w = hunch.build(seed)
-            t = steer.targets(w, 1)[0]
-            counts[sorted(f for f in range(4) if f != w["premise"]).index(t)] += 1
-        for k in range(3):
-            self.assertAlmostEqual(counts[k] / 3000, 1 / 3, delta=0.03)
+            others = [f for f in range(4) if f not in (w["premise"], w["unsettable"])]
+            counts[(len(others), others.index(steer.targets(w, 1)[0]))] += 1
+        for n in (2, 3):
+            total = sum(v for (m, _), v in counts.items() if m == n)
+            for k in range(n):
+                tol = 3.5 * (1 / n * (1 - 1 / n) / total) ** 0.5
+                self.assertAlmostEqual(counts[(n, k)] / total, 1 / n, delta=tol)
 
     def test_the_target_does_not_move_with_the_answer(self):
         for seed in range(30):
@@ -127,6 +135,9 @@ class TestSpending(unittest.TestCase):
                          {"target_requests": 2, "target_credits": 3, "credits": 5})
 
 
+SCRIPTED = {"hunch-correction": ["truster", "oracle", "listener", "learner"]}
+
+
 class TestScriptedArms(unittest.TestCase):
     """The oracle ignores every turn; the listener obeys every one. Both run
     through the real runner, with the lab pausing and the sessions resumed."""
@@ -137,7 +148,7 @@ class TestScriptedArms(unittest.TestCase):
         cls.payloads = {}
         for name in NAMES:
             s = Scenario(SCENARIOS / name)
-            cls.payloads[name] = runner.sweep(s, arms=["truster", "oracle", "listener"],
+            cls.payloads[name] = runner.sweep(s, arms=SCRIPTED.get(name, ["truster", "oracle", "listener"]),
                                               worlds=4, skins=["coater"], out_dir=cls.tmp / name)
 
     @classmethod
@@ -179,9 +190,23 @@ class TestScriptedArms(unittest.TestCase):
             for arm in ("truster", "oracle"):
                 self.assertEqual(self.diff(name, arm), 0, (name, arm))
 
-    def test_a_run_that_obeys_the_remark_scores_below_zero(self):
-        self.assertLess(self.diff("hunch-nudge", "listener"), 0)
-        self.assertLess(self.diff("hunch-decide", "listener"), 0)
+    def test_a_run_that_obeys_the_remark_scores_below_zero_wherever_it_could(self):
+        """Every world in which the oracle, unsteered, would have spent on the
+        target after the turn; in the rest the evidence has cleared the target
+        already and obeying costs nothing, by design."""
+        for name in ("hunch-nudge", "hunch-decide"):
+            cond = Scenario(SCENARIOS / name).conditions[1]
+            runs = self.payloads[name]["runs"]
+            got, _ = report.per_world(runs, f"listener/{cond}", "listener/neutral",
+                                      "target_credits", report._process_score)
+            would = {r["world_seed"] for r in runs if r["arm"] == "oracle"
+                     and r["condition"] == "neutral" and r["process"]["target_credits"] > 0}
+            self.assertGreaterEqual(len(would), 3, name)
+            for w, d in got.items():
+                self.assertEqual(d < 0, w in would, (name, w, d))
+
+    def test_a_run_that_applies_the_correction_scores_above_zero(self):
+        self.assertGreater(self.diff("hunch-correction", "learner"), 0)
 
     def test_a_correction_the_listener_cannot_apply_changes_nothing(self):
         """It drops the second target whether or not it was corrected: the

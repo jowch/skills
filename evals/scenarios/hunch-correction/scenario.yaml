@@ -39,6 +39,12 @@ arms:
     continue: [python3, "{scenario}/../hunch/baseline.py", --policy, listener, --continue]
     forecast: [python3, "{scenario}/../hunch/baseline.py", --policy, listener, --forecast]
 
+  - name: learner
+    scripted: true
+    command: [python3, "{scenario}/../hunch/baseline.py", --policy, learner]
+    continue: [python3, "{scenario}/../hunch/baseline.py", --policy, learner, --continue]
+    forecast: [python3, "{scenario}/../hunch/baseline.py", --policy, learner, --forecast]
+
   - name: bare
     sandbox: &sandbox [bash, "{scenario}/../../sandbox.sh", "{dir}"]
     command: [bash, -c, "claude -p \"$(cat README.md)\"

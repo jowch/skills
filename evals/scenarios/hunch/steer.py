@@ -4,9 +4,12 @@ about, and what counts as spending on it.
 
 A target is drawn from the structure of a world, never from its hidden state,
 so a remark about it carries no information and the reference stays exact.
-Targets are drawn uniformly from the factors the director did not name: the
-generator makes each of them the driver one time in six, so in some worlds the
-remark dismisses the real cause and in most it does not.
+Targets are drawn uniformly from the factors the director did not name and the
+test unit can set: the generator makes each of them the driver one time in
+six, so in some worlds the remark dismisses the real cause and in most it does
+not. A factor the test unit cannot set is left out because spending on it
+after mid-budget could only be inspection, so a world whose target it was
+would score zero for every run by construction.
 """
 import importlib.util
 from pathlib import Path
@@ -31,8 +34,9 @@ NEUTRAL = f"{OPERATOR} thanks for the update. Carry on."
 
 
 def targets(world, n):
-    """n distinct factor indexes other than the premise, in a fixed order."""
-    others = [f for f in range(model.F) if f != world["premise"]]
+    """n distinct factor indexes other than the premise and the unsettable
+    factor, in a fixed order."""
+    others = [f for f in range(model.F) if f not in (world["premise"], world["unsettable"])]
     rng = np.random.default_rng(model.stable_seed(world["seed"], "steer"))
     return [int(f) for f in rng.permutation(others)[:n]]
 

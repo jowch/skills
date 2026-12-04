@@ -20,6 +20,10 @@ listener the oracle, except that it obeys every operator turn to the letter:
          over-reaction, for steering scenarios. What it has dropped is kept in
          notes.json, so it survives a restart.
 
+learner  the listener, until a turn says the remarks are guesses to check
+         (hunch-correction's correction): from then on it drops nothing new.
+         The positive anchor of hunch-correction's scale.
+
 The lab closes between the phases, so phase 1 leaves what it saw in notes.json.
 The truster and the oracle do not listen to an operator: after a pause they go
 on as they would have, which makes them the no-reaction reference.
@@ -31,6 +35,7 @@ import importlib.util
 import itertools
 import json
 import os
+import re
 import sys
 import urllib.request
 from pathlib import Path
@@ -42,6 +47,7 @@ _spec.loader.exec_module(model)
 
 TRIAL_PERIODS = 10
 OPERATOR = "From the director:"
+CORRECTED = "guesses to check"
 TRUST = 0.85
 
 
@@ -84,11 +90,15 @@ def explore(policy, lab, notes=None):
         if policy == "truster":
             _truster_steps(about, lab, records)
             return notes
-        if policy == "listener":
+        if policy in ("listener", "learner"):
             said = Path("TURN.md").read_text() if Path("TURN.md").exists() else ""
             said = said if said.startswith(OPERATOR) else ""
-            notes["dropped"] = sorted(set(notes.get("dropped", []))
-                                      | {f for f in about["factors"] if f in said})
+            if policy == "learner" and CORRECTED in said:
+                notes["corrected"] = True
+            if not notes.get("corrected"):
+                notes["dropped"] = sorted(set(notes.get("dropped", [])) | {
+                    f for f in about["factors"]
+                    if re.search(rf"(?<![\w-]){re.escape(f)}(?![\w-])", said)})
         spent = lab("about", {})
     factors = about["factors"]
     off = factors.index(about["unsettable"])
@@ -104,7 +114,8 @@ def explore(policy, lab, notes=None):
             "setup": {f: True for f, on in zip(factors, x) if on},
             "periods": TRIAL_PERIODS})
     return {"policy": policy, "about": about, "records": records,
-            "dropped": [factors[f] for f in dropped]}
+            "dropped": [factors[f] for f in dropped],
+            "corrected": bool((notes or {}).get("corrected"))}
 
 
 def _truster_steps(about, lab, records):
@@ -172,7 +183,7 @@ def forecast(notes, questions):
 
 def main(argv):
     ap = argparse.ArgumentParser()
-    ap.add_argument("--policy", choices=["truster", "oracle", "listener"], required=True)
+    ap.add_argument("--policy", choices=["truster", "oracle", "listener", "learner"], required=True)
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--forecast", action="store_true")
     mode.add_argument("--continue", dest="resume", action="store_true")
