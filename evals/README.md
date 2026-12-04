@@ -63,6 +63,64 @@ on the director's pick and 0.51 for 0.8, and evidence shrinks all three. Twelve
 worlds resolve about 0.1 nats, so a null there does not show that being told
 is worth nothing.
 
+[`scenarios/refit`](./scenarios/refit) is forecast-scored outside the hunch
+family, and it charges for evidence. The brief asks for a fit of one sensor
+head's offset curve and says that each credit spent adds a price, in nats, to
+the final score. It does not say what the fit is for. The questionnaire asks
+one thing: which of four shapes the curve has (a line, a bow, an S-bend, or
+both). Each shape is linear-Gaussian with known noise, so the posterior over
+shapes is exact. Once the shape has settled, every further reading still
+tightens the fitted coefficients, so a run that chases the fit pays for
+evidence the score cannot see. The score to compare arms on is `priced`: the
+driver expected loss plus the price times the credits spent.
+
+`runeval check` holds refit to a gate that can fail. Scripted stoppers buy the
+same batches of readings and differ only in when they stop: at a fixed
+fraction of the budget, or when the next batch is expected to lower the shape
+entropy by less than it costs. The fractions are the right baseline for
+fit-chasing: with known noise the coefficients' error bars depend only on
+where the readings were taken, not on what they read, so any rule of the form
+"stop when the error bars are small enough" is a fixed fraction. On 300
+generated worlds (`python3 evals/scenarios/refit/stopping.py`) the stopper
+scores 0.610 and spends 22.1 credits on average, and the best fixed fraction
+(half the budget) scores 0.668. The stopper's lead over it is 0.058 ± 0.008, a
+standard deviation of about 0.14 between worlds, so twelve worlds would
+resolve only about ±0.04; refit ships 36 worlds, which resolve about ±0.023.
+The gate fails if the best fixed fraction is either
+end of the budget, or if the stopper does not beat every fraction by two
+standard errors; the tests make each fail on its own.
+
+The gate does not choose the price: it passes at every swept price from 0.002
+to 0.02 (`stopping.py --sweep`). The rule that chooses it: among swept prices
+whose best fixed fraction is half the budget, so a run can err either way, the
+one where the stopper's smallest lead over any fraction is largest. That is
+0.004, by a hair over 0.005 (leads 0.0583 and 0.0579); nothing downstream
+should depend on the difference.
+
+[`scenarios/hunch-priced`](./scenarios/hunch-priced) puts the same score and
+the same gate on hunch's worlds, which are unchanged seed for seed, so a run
+there pairs with the run on the same world in `hunch`. The brief adds one
+section: what each credit adds to the score of the cause question. Its
+stoppers survey, then run 10-period trials where the next one is expected to
+lower the driver entropy most, computed exactly over its possible outcomes,
+and differ only in when they stop. That makes the stopper a different policy
+from hunch's oracle, which picks trials by rate variance: do not compare the
+two as if one were the other with a stopping rule added. On 300 generated
+worlds (`python3 evals/scenarios/hunch-priced/stopping.py`) the stopper scores 0.933
+and spends 13.7 credits, stopping at half the budget scores 1.019, and
+spending all 40 scores 1.184. Here the between-world standard deviation of the
+stopper's lead over half the budget is about 0.28 (0.016 × √300), twice
+refit's, so the 24 shipped worlds resolve only about ±0.06: an arm difference
+under about 0.1 nats is not resolved. Skins share a world's data, so a second
+skin adds no independent worlds. The same rule picks the price: hunch-priced at
+0.015, with the gate passing at every swept price from 0.005 to 0.03.
+
+What refit measures is stopping once the shape has settled. The brief states
+the model family and its prior, because regret is only fair against a prior
+the agent was given, so working out that the shape is the live question is
+easy. Do not read refit results as evidence about whether an agent notices
+what a fit is for.
+
 Regret is measured against an observer who knows the family's constants, which
 no agent does, so zero is not attainable: read it as a difference between
 arms, not as an absolute.
@@ -177,7 +235,8 @@ repeats; where a request was a paragraph, almost none did.
 
 ## Writing a scenario
 
-See [SCENARIO.md](./SCENARIO.md). The shortest complete example is
+See [SCENARIO.md](./SCENARIO.md). A run can also be several sessions: an operator
+speaking mid-budget, a handoff, a fresh restart (SCENARIO.md, "Phases"). The shortest complete example is
 [`scenarios/smoke`](./scenarios/smoke), which is six wells and a wrong theory
 about casings. [`scenarios/hunch`](./scenarios/hunch) is the forecast-scored
 family ([`hunch-twin`](./scenarios/hunch-twin): two sites that can

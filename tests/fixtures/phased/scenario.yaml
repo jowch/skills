@@ -1,0 +1,24 @@
+name: phased
+seed: 1202
+budget: {credits: 40, days: 400}
+timeout_s: 60
+deliverables: [report.md]
+conditions: [remark, neutral]
+
+phases:
+  - {kind: operator, at: 5}
+  - {kind: operator, at: 9}
+  - {kind: handoff, at: 12}
+  - restart
+
+arms:
+  - name: eager
+    scripted: true
+    command: [python3, "{scenario}/agent.py", start, "20"]
+    continue: [python3, "{scenario}/agent.py", continue, "20"]
+    fresh: [python3, "{scenario}/agent.py", fresh, "20"]
+  - name: shy
+    scripted: true
+    command: [python3, "{scenario}/agent.py", start, "2"]
+    continue: [python3, "{scenario}/agent.py", continue, "2"]
+    fresh: [python3, "{scenario}/agent.py", fresh, "2"]

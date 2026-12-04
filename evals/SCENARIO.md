@@ -126,6 +126,54 @@ calls and a `result` line per phase; the runner turns those into each run's
 A run that never reaches the lab is reported as `harness: the agent never
 reached the lab`, not scored as an agent that did nothing.
 
+## Phases: operator turns, handoffs and restarts
+
+A run need not be one session. After the arm's `command` exits, the run goes
+through `phases:` in order:
+
+```yaml
+conditions: [remark, neutral]   # every variant runs once per condition
+phases:
+  - {kind: operator, at: 20}    # the lab pauses at 20 credits spent
+  - {kind: handoff, at: 30}     # `at` optional; the lab is held while it runs
+  - restart                     # a new session: the brief and HANDOFF.md
+  - forecast                    # forecast-scored scenarios; the default phases
+```
+
+Each phase writes the agent's next message to `TURN.md` and runs one of the
+arm's commands: `continue` for an operator turn or a handoff (the same session:
+`claude -p --continue "$(cat TURN.md)"`), `fresh` for a restart (a new session:
+no `--continue`), and `forecast`, or `continue` if the arm has none, for the
+forecast. `check` refuses an arm without the command a phase needs.
+
+- **The pause is in the lab, not the agent.** Once `at` credits are spent the
+  lab refuses every request with a message asking the agent to stop and
+  report. An agent that stops earlier hears the operator anyway; each entry in
+  a run's `phases` records the credits spent when it began.
+- **The operator's words come from the world:** `operator_turn(world,
+  condition, n)` in `world.py`, for the nth operator phase. A remark meant to
+  be uninformative must be drawn without looking at the hidden state, or the
+  reference posterior stops being exact.
+- **Conditions pair runs.** A run under each condition sees the same world
+  and the same `replicate`. It sees the same noise only if the scenario seeds
+  as "Noise is paired" below says, from the world, the replicate and the
+  request, never from `ctx["run_id"]`, which now names the condition. `hunch`
+  and every scenario built on it do; `smoke`, and so the phase fixture, do
+  not. List the control condition first: the report gives each condition
+  minus it within every arm, paired by world, and how much more it moved each
+  arm than the first. Give the control the same pause and a neutral turn, so
+  the pause itself is not the difference.
+- **A handoff's prompt** can be replaced with `prompt:` on the phase.
+- **A phase that fails or times out does not stop the run.** The next phase
+  still runs, continuing a session that was cut off mid-turn; the run's
+  `status` names the first phase that went wrong, and each entry in `phases`
+  has its own.
+- **Every lab record carries its phase,** so a score can count what was asked
+  after a turn.
+
+`tests/fixtures/phased` is the smallest example, and `tests/test_phases.py`
+holds the harness to each point above.
+
 Write checks for process, not for conclusions. A check says "this run never
 repeated a condition" or "this run never tested the premise". Whether the
 conclusion was right is what `truth.yaml` and `--judge` are for, and that answer
@@ -171,9 +219,10 @@ COMMANDS = {"hist": hist, "experiment": experiment}
 
 Each command is `fn(args, world)`, or `fn(args, world, ctx)` when it needs
 `ctx["run_id"]` and `ctx["call"]` to draw noise that is independent across runs
-and reproducible within one. Use that for experiments. For history and stored
-assays, seed the noise from the request instead, so asking twice returns the
-same record.
+and reproducible within one. Use that for experiments in a classic scenario;
+a scenario that compares arms or conditions pairs its noise instead (see
+"Noise is paired"). For history and stored assays, seed the noise from the
+request instead, so asking twice returns the same record.
 
 Raise `ValueError` for anything the brief does not offer, with the list of what
 is on offer. A refused request costs nothing: an agent should learn the shape of
@@ -265,6 +314,10 @@ What has to hold, and the test that holds it in `tests/test_hunch.py`:
 - **A placebo arm separates being told something from being told something
   useful.** It carries as much extra instruction as a skill description, all of
   it exhortation.
+- **An unprompted arm asks whether a skill fires on its own.** `with-skills`
+  ends its prompt "Skills are installed in .claude/skills; use them.", which
+  any check that a skill loaded would then pass. `with-skills-unprompted`
+  installs the same skills under `bare`'s prompt.
 - **The brief tells the agent what the reference assumes** about the world's
   shape: one cause or none, how often a first explanation holds, which readings
   are unreliable and how often, what cannot be set in a trial. Regret against
@@ -321,3 +374,27 @@ The seed is `difficulty.py --pick-seed`: the first from 20261203 whose twelve
 worlds hold 2 with no cause, 5 with a cause everywhere and 5 gated, 3 of those
 by the condition that differs between the sites. The rule looks at the kinds
 of world only, never at a score.
+
+## Charging for evidence
+
+`scenarios/refit` is the example. Three things differ from `hunch`:
+
+- **The questionnaire may be one categorical question.** `questions(world)`
+  returns `{"driver": [options], "key": "shape"}`: no `rates`, and the forecast
+  file uses the scenario's own key. The scores keep their `driver_` names.
+- **A price.** A world module that defines `PRICE` (nats per credit) gets a
+  `priced` score: driver expected loss + `PRICE` x credits spent. The brief
+  states the price, from the same constant.
+- **Its own gate.** A world module that defines `gate(scenario) -> (ok, lines)`
+  replaces the floor-and-ceiling gate in `runeval check`. refit's gate is the
+  one that matters for a price: an evidence-driven stopper has to beat every
+  fixed stopping fraction, and the best fraction has to lie strictly inside
+  the budget. Set the price from the scripted stoppers, never from a run.
+
+The gate, the sweep and the price rule live in `evals/lib/stopping.py`; a
+scenario supplies `run(world, policy, at, threshold) -> (expected loss,
+credits)` for its own policies. `hunch-priced` reads every policy off one
+full-budget run per world, which is only valid because its policies choose
+the same purchases in the same order; its tests check that against running
+each policy itself.
+

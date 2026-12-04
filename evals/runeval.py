@@ -92,6 +92,10 @@ def check_forecast(s):
         return 1
     if s.skins:
         print(f"PASS\tthe world is the same under every skin ({', '.join(s.skins)})")
+    if hasattr(s.world_mod, "gate"):
+        ok, lines = s.world_mod.gate(s)
+        print("\n".join(lines))
+        return 0 if ok else 1
     if not s.gate:
         print("FAIL\tscenario.yaml declares no gate (floor, ceiling, min_gap), so "
               "nothing shows the scoring can tell a good forecast from a poor one")
