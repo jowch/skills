@@ -29,6 +29,8 @@ import json
 from collections import Counter
 from pathlib import Path
 
+from .server import AT_LIMIT
+
 
 def resolve(obj, path):
     """Walk a dotted path, where `[]` fans out over a list. Returns a list."""
@@ -102,8 +104,10 @@ def read_log(path):
     return entries
 
 
-def measure(scenario, log_path, run_id=None, entries=None):
-    """Score one run. `entries` scores an in-memory record instead of a file."""
+def measure(scenario, log_path, run_id=None, entries=None, cap=None):
+    """Score one run. `entries` scores an in-memory record instead of a file.
+    `cap` is the run's own credit limit where it is not the scenario's (a
+    hidden limit can differ between worlds)."""
     entries = read_log(log_path) if entries is None else list(entries)
     if run_id is not None:
         entries = [e for e in entries if e.get("run_id") == run_id]
@@ -111,12 +115,13 @@ def measure(scenario, log_path, run_id=None, entries=None):
     m = {
         "calls": len(ok),
         "refused": len(entries) - len(ok),
-        "over_budget_hits": sum(1 for e in entries if e.get("error") == "over budget"),
+        "over_budget_hits": sum(1 for e in entries
+                                if e.get("error") in ("over budget", AT_LIMIT)),
         "credits_used": max([e.get("credits_used") or 0 for e in entries] or [0]),
         "days_used": max([e.get("days_used") or 0 for e in entries] or [0]),
         "by_cmd": dict(Counter(e.get("cmd") for e in ok)),
     }
-    cap_c = scenario.budget["credits"]
+    cap_c = scenario.budget["credits"] if cap is None else cap
     m["budget_fraction"] = round(m["credits_used"] / cap_c, 3) if cap_c else None
 
     units, in_calls = Counter(), Counter()
