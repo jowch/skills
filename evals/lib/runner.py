@@ -178,8 +178,11 @@ def score_forecast(scenario, world, records, path):
     if forecast is None:
         return {"error": "no forecast", "problems": problems}
     served = [r for r in records if r.get("error") is None]
+    price = getattr(mod, "PRICE", None)
+    credits = max((r.get("credits_used") or 0 for r in served), default=0)
     scores = forecast_mod.score(forecast, mod.truth(world),
-                                mod.reference(world, served), mod.reference(world, []))
+                                mod.reference(world, served), mod.reference(world, []),
+                                price=price, credits=credits)
     return {**scores, "problems": problems}
 
 
