@@ -1,6 +1,6 @@
 ---
 name: technical-writing
-description: "Layered writing standard for research and technical text: Diátaxis structure, Google developer style sentences, STE instruction rules, Global English syntax, plus rules for reporting numbers, claims and figures. Use for /technical-writing or when writing or reviewing a report, methods, results, figure legends, protocols, docs, or READMEs."
+description: "Layered writing standard for research and technical text: Diátaxis structure, Google developer style sentences, STE instruction rules, Global English syntax, plus rules for reporting numbers, claims and figures. Use for /technical-writing or when writing or reviewing a report, methods, results, figure legends, protocols, docs, READMEs, or a brief that hands work to a subagent."
 ---
 
 # Technical writing
@@ -34,12 +34,17 @@ A results section reports what was measured and the claim it supports. Interpret
 
 ## Report numbers so they can be checked
 
-- Every number in the text comes from a committed script or table. Record which one.
+- Every reported number names the run or output row that produced it: `run:<id>`, or the output and its `produced_by` command. "Our current model" is not a name; the reader cannot tell whether the number predates a change.
 - Give the effect, its uncertainty, and n together: "2.1-fold higher (95% CI 1.6 to 2.8, n = 6 donors)".
 - Say what n counts: cells, wells, animals, donors. Cells from one donor are not independent replicates.
 - Name the test whenever you write a p-value. Give the correction when there are many tests.
 - Match the claim verb to the evidence. "Causes" and "is required for" need an intervention with controls. An observational result "is associated with". Call a result seen once unreplicated. The `research-log` skill enforces this for claims it holds.
 - A figure legend lets the figure stand alone: what each mark and color is, what the error bars are, n, and the test.
+
+## Deliver the request that was made
+
+- When you brief a subagent or hand work on, quote the request verbatim, in full, then add your instructions. Do not paraphrase it or pass on only the part that agent will do. A request narrows while a brief is being written, and the person who asked finds out only from the result.
+- When a standing rule or an earlier instruction narrowed the request, say so in the report: which rule, and what it left out. Example: "Limited to gaps in our notes, per the rule against repeating earlier work; this is not a full literature review." The person who asked may still want the full scope.
 
 ## Write sentences to the reader (Google developer style)
 
