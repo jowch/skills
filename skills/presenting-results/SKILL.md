@@ -17,6 +17,6 @@ Tell the user what a run found so they get the finding on the first read.
 
 - Start each sentence with what the reader already knows, usually what the last sentence ended on. End it on the new information.
 - Put the verb right after its subject.
-- State the finding and established facts in the present tense. Use the past tense for what was done.
+- Use the past tense for what was done and found, and the present tense for established facts.
 
-This is the target: "Sequencing run, not treatment, drives the expression difference between the two groups. All treated samples were sequenced in one run, so the difference follows the run. When we compared treated and control samples within each run, the target genes changed by less than 5%."
+This is the target: "The expression difference came from the sequencing run, not the treatment. Library size varies between runs, and all treated samples were sequenced in one run. When we compared treated and control samples within each run, the target genes changed by less than 5%."
