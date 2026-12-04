@@ -1,0 +1,33 @@
+---
+name: scientific-figures
+description: "Use when making or revising a figure for a research project, whether it goes in a paper, a report, or a chat message."
+---
+
+# Scientific figures
+
+A figure shows the data behind one message. The words go in the caption.
+
+## Keep text off the figure (Nature, Science)
+
+- Put the title in the first line of the caption, not on the figure.
+- Put in the caption what each panel shows, what the symbols, colors, and error bars mean, the n, and the statistical test. A caption is also easier to correct than a figure.
+- Don't add notes, footers, descriptions, text boxes, or written-out test results to the figure.
+- Keep a key on the figure only when the plot can't be read without it, and keep it small.
+- When the figure goes in a report or a chat message, write the caption as text under the image.
+
+## Cut what doesn't serve the message (Science, Rougier et al., Wong)
+
+- Make one point per figure. Add a panel only when it connects to the others.
+- Remove gridlines, minor ticks, boxes around panels, background shading, and axis labels that repeat across panels that share an axis.
+- Don't extend an axis beyond the range of the data.
+- Use color only where it carries meaning, and pick from a colorblind-safe palette. Never put red and green together.
+
+## Label axes (Science)
+
+- Give the quantity and its unit in parentheses, in sentence case: "Temperature (K)".
+- Use SI units.
+
+## Look at it
+
+- Make the figure at the size it will be shown. Follow the target journal's specs. When there is none, use Nature's: sans-serif text at 5 to 7 pt, lines at 0.25 to 1 pt, and 89 mm or 183 mm wide.
+- Open and look at every figure you make. Check that the text is readable, nothing overlaps, and nothing on the figure belongs in the caption.
