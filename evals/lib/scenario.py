@@ -127,12 +127,16 @@ class Scenario:
                 raise ScenarioError(f"{self.name}: phase {i + 1}: `at` is for operator "
                                     "and handoff phases, a whole number of credits "
                                     f"from 1 to {self.budget['credits']}")
+            if "prompt" in p and (kind != "handoff" or not isinstance(p["prompt"], str)
+                                  or not p["prompt"].strip()):
+                raise ScenarioError(f"{self.name}: phase {i + 1}: `prompt` is for a "
+                                    "handoff phase, and must be text")
             if kind == "forecast" and (not self.forecast or i != len(phases) - 1):
                 raise ScenarioError(f"{self.name}: a forecast phase must be the last "
                                     "phase of a forecast-scored scenario")
         ats = [p["at"] for p in phases if "at" in p]
         if ats != sorted(ats):
-            raise ScenarioError(f"{self.name}: operator phases must come in the order "
+            raise ScenarioError(f"{self.name}: phases with `at` must come in the order "
                                 f"they are reached: {ats}")
         for a in self.arms:
             for p in phases:

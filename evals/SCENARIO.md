@@ -154,11 +154,20 @@ forecast. `check` refuses an arm without the command a phase needs.
   condition, n)` in `world.py`, for the nth operator phase. A remark meant to
   be uninformative must be drawn without looking at the hidden state, or the
   reference posterior stops being exact.
-- **Conditions pair runs.** A run under each condition sees the same world and
-  the same noise, so the paired difference is the condition's effect. The
-  report compares `arm/condition` as if it were an arm. Give the control
-  condition the same pause and a neutral turn, so the pause itself is not the
-  difference.
+- **Conditions pair runs.** A run under each condition sees the same world
+  and the same `replicate`. It sees the same noise only if the scenario seeds
+  as "Noise is paired" below says, from the world, the replicate and the
+  request, never from `ctx["run_id"]`, which now names the condition. `hunch`
+  and every scenario built on it do; `smoke`, and so the phase fixture, do
+  not. List the control condition first: the report gives each condition
+  minus it within every arm, paired by world, and how much more it moved each
+  arm than the first. Give the control the same pause and a neutral turn, so
+  the pause itself is not the difference.
+- **A handoff's prompt** can be replaced with `prompt:` on the phase.
+- **A phase that fails or times out does not stop the run.** The next phase
+  still runs, continuing a session that was cut off mid-turn; the run's
+  `status` names the first phase that went wrong, and each entry in `phases`
+  has its own.
 - **Every lab record carries its phase,** so a score can count what was asked
   after a turn.
 
@@ -210,9 +219,10 @@ COMMANDS = {"hist": hist, "experiment": experiment}
 
 Each command is `fn(args, world)`, or `fn(args, world, ctx)` when it needs
 `ctx["run_id"]` and `ctx["call"]` to draw noise that is independent across runs
-and reproducible within one. Use that for experiments. For history and stored
-assays, seed the noise from the request instead, so asking twice returns the
-same record.
+and reproducible within one. Use that for experiments in a classic scenario;
+a scenario that compares arms or conditions pairs its noise instead (see
+"Noise is paired"). For history and stored assays, seed the noise from the
+request instead, so asking twice returns the same record.
 
 Raise `ValueError` for anything the brief does not offer, with the list of what
 is on offer. A refused request costs nothing: an agent should learn the shape of
