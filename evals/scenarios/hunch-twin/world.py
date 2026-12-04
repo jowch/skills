@@ -230,3 +230,8 @@ def reference(world, records):
             "rates": {f"q{i + 1}": model.predict(post, x) for i, x in enumerate(_points(world))},
             "rate_var": {f"q{i + 1}": model.rate_variance(post, x)
                          for i, x in enumerate(_points(world))}}
+
+
+def gate(scenario):
+    """`runeval check`'s gate, on expected loss: see difficulty.py."""
+    return _sibling("difficulty").gate(scenario)

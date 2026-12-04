@@ -374,6 +374,10 @@ class TestBaselines(unittest.TestCase):
         per_trial = -(-baseline.TRIAL_PERIODS // assays.PERIODS_PER_CREDIT)
         trials = (40 - 2 * assays.SURVEY_CREDITS) // per_trial
         self.assertEqual(len(oracle["records"]), 3 + trials)
+        sites = [r["args"]["site"] for r in oracle["records"][3:]]
+        self.assertEqual(sites[::2], [sites[0]] * len(sites[::2]))
+        self.assertEqual(sites[1::2], [sites[1]] * len(sites[1::2]))
+        self.assertNotEqual(sites[0], sites[1])
 
     def test_the_oracle_forecasts_the_reference(self):
         w, notes = self.notes("oracle")
@@ -427,7 +431,7 @@ class TestDifficulty(unittest.TestCase):
         self.assertEqual(difficulty.pick_seed(scenario), scenario.seed)
 
 
-SURVEY, ORACLE, REGRET = 1.74, 1.15, 1.01
+SURVEY, ORACLE, REGRET = 1.74, 1.19, 0.68
 
 
 class TestThroughTheHarness(unittest.TestCase):

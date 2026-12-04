@@ -11,14 +11,17 @@ cause-and-where question:
 
     survey    the exact posterior after `about` and both surveys alone
     oracle    the exact posterior after everything the oracle bought
-    splitter  the same evidence, read as "one site, not the other"
+    splitter  the same evidence, with the recorded conditions ignored
 
     loss      -log of the floored probability on the true option, in nats
     regret    splitter's expected loss minus the oracle's, under the oracle's
-              posterior: what reading the disagreement as a site effect costs
+              posterior: what ignoring the conditions costs
     top < 0.9 share of worlds where the oracle's top option stays below 0.9
+    gap sd    the SD over worlds of splitter loss minus oracle loss
 
-Rows are split by the true world: no cause, a cause everywhere, a gated cause.
+Rows are split by the true world: no cause, a cause everywhere, a cause gated
+by the condition that differs between the sites (varying), or by the other
+(even).
 
 The scenario seed is the first from 20261203 whose twelve worlds hold 2 with
 no cause, 5 with a cause everywhere and 5 gated, 3 of those by the condition
@@ -52,21 +55,21 @@ _spec.loader.exec_module(baseline)
 
 
 PICK_FROM = 20261203
-MAKE_UP = {"none": 2, "everywhere": 5, "gated": 5, "gated by the varying condition": 3}
+KINDS = ("none", "everywhere", "varying", "even")
+MAKE_UP = {"none": 2, "everywhere": 5, "varying": 3, "even": 2}
 
 
 def kind(world):
     if world["driver"] is None:
         return "none"
-    return "everywhere" if world["gate"] == baseline.model.EVERYWHERE else "gated"
+    if world["gate"] == baseline.model.EVERYWHERE:
+        return "everywhere"
+    return "varying" if world["gate"] == world["varying"] else "even"
 
 
 def make_up(scenario, seed):
     worlds = [scenario.world_mod.build(world_seed(seed, k)) for k in range(scenario.config["worlds"])]
-    out = {k: sum(kind(w) == k for w in worlds) for k in ("none", "everywhere", "gated")}
-    out["gated by the varying condition"] = sum(
-        kind(w) == "gated" and w["gate"] == w["varying"] for w in worlds)
-    return out
+    return {k: sum(kind(w) == k for w in worlds) for k in KINDS}
 
 
 def pick_seed(scenario):
@@ -98,16 +101,41 @@ def summarise(rows):
             "oracle_loss": statistics.mean(r[2] for r in rows),
             "splitter_loss": statistics.mean(r[3] for r in rows),
             "splitter_regret": statistics.mean(r[4] for r in rows),
-            "top_below_0.9": statistics.mean(float(r[5] < 0.9) for r in rows)}
+            "top_below_0.9": statistics.mean(float(r[5] < 0.9) for r in rows),
+            "gap_sd": statistics.stdev([r[3] - r[2] for r in rows]) if len(rows) > 1 else 0.0}
 
 
 def table(rows):
     out = {"all": summarise(rows)}
-    for k in ("none", "everywhere", "gated"):
+    for k in KINDS:
         sub = [r for r in rows if r[0] == k]
         if sub:
             out[k] = summarise(sub)
     return out
+
+
+GATE_WORLDS = 300
+
+
+def gate(scenario):
+    """`runeval check`'s gate. A single draw of the truth per world is too
+    noisy to compare twelve worlds on (the splitter-minus-oracle loss has a
+    per-world SD near 1.4 nats), so the gate uses the expected loss instead:
+    over GATE_WORLDS generated worlds, the splitter's regret must exceed
+    min_gap by 2 SE, and the oracle must beat the prior."""
+    min_gap = scenario.gate.get("min_gap", 0)
+    rows = [measure(scenario, scenario.world_mod.build(GENERATED_FROM + i))
+            for i in range(GATE_WORLDS)]
+    regret = [r[4] for r in rows]
+    mean = statistics.mean(regret)
+    se = statistics.stdev(regret) / math.sqrt(len(regret))
+    s = summarise(rows)
+    lines = [f"\tgate {k}\t{v:.3f}" for k, v in s.items() if k not in ("worlds", "gap_sd")]
+    ok = mean - 2 * se >= min_gap and s["oracle_loss"] < s["survey_loss"]
+    lines.append(f"{'PASS' if ok else 'FAIL'}\tgate: splitter regret {mean:.3f} +/- {se:.3f} "
+                 f"over {len(regret)} generated worlds (min_gap {min_gap}, by 2 SE); oracle "
+                 f"loss {s['oracle_loss']:.3f} against {s['survey_loss']:.3f} after the surveys")
+    return ok, lines
 
 
 def shipped(scenario):
@@ -136,7 +164,7 @@ def main(argv):
             print(f"{name:9s} {k:10s} worlds {s['worlds']:4d}  survey loss {s['survey_loss']:.2f}  "
                   f"oracle loss {s['oracle_loss']:.2f}  splitter loss {s['splitter_loss']:.2f}  "
                   f"splitter regret {s['splitter_regret']:.2f}  "
-                  f"top < 0.9 in {s['top_below_0.9']:.2f}")
+                  f"top < 0.9 in {s['top_below_0.9']:.2f}  gap sd {s['gap_sd']:.2f}")
     return 0
 
 

@@ -6,15 +6,17 @@
 
 Both survey each site, then spend the rest on 10-period trials, each at the
 setup of candidates and conditions whose rate the exact posterior is least
-sure of, so they hold the same evidence. They differ only in the model they
-forecast with:
+sure of, alternating between the sites, so they hold the same evidence. They
+differ only in the model they forecast with:
 
 oracle    the exact posterior. It knows the model (model.py), not the world.
 splitter  an exact posterior under the wrong model: a cause acts everywhere or
-          at one site only, and the conditions do nothing. It reads a
-          disagreement between the sites as "supported at one site, not at the
-          other", and when asked whether a condition gates the cause, it
-          cannot say which, so it splits that belief evenly between them.
+          at one site only, and the conditions do nothing. It never looks at
+          the recorded conditions, so a gated cause reads as "supported at one
+          site, not at the other" where the gate differs between the sites,
+          and as a weaker cause everywhere where it does not. Asked whether a
+          condition gates the cause, it cannot say which, so it splits that
+          belief evenly between them.
 
 The lab closes between the phases, so phase 1 leaves what it saw in notes.json.
 """
@@ -79,7 +81,7 @@ def explore(policy, lab):
         post = model.posterior(evidence(about, records))
         x = max(model.LEVELS, key=lambda x: model.rate_variance(post, x))
         spent = _ask(lab, records, "trial", {
-            "site": about["sites"][0],
+            "site": about["sites"][len(records) % len(about["sites"])],
             "setup": {n: True for n, on in zip(names(about), x) if on},
             "periods": TRIAL_PERIODS})
     return {"policy": policy, "about": about, "records": records}
