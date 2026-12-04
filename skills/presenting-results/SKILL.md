@@ -19,4 +19,4 @@ Tell the user what a run found so they get the finding on the first read.
 - Put the verb right after its subject.
 - Use the past tense for what was done and found, and the present tense for established facts.
 
-This is the target: "The treatment effect disappeared once run day was accounted for. All six treated samples were sequenced on the same day, and the earlier difference tracked that day. Within each day, treated and control samples differed by less than 5%."
+This is the target: "The treatment effect disappeared once the model included run day. All six treated samples were sequenced on the same day, and the earlier difference tracked that day. Within each day, mean expression of the target genes differed between treated and control samples by less than 5%."

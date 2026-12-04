@@ -1,11 +1,10 @@
 # skills
 
-Claude Code skills, taken from Lauren Tan's
+Claude Code skills, most taken from Lauren Tan's
 [pstack](https://github.com/cursor/plugins/tree/main/pstack) as a baseline.
-Each runs only when called by its slash command, except `keep-a-decision-log`,
-which an agent starts on its own for a research task, and `teach`, `how`,
-`why`, `unslop`, `technical-writing` and `presenting-results`, which an agent
-can also run on its own.
+An agent can run each on its own, except `correct`, `create-verification-skill`
+and `maintain-verification-skill`, which run only when called by their slash
+command.
 
 | Skill | What it does |
 |---|---|

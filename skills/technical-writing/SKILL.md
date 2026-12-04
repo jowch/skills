@@ -17,7 +17,7 @@ Write so a tired colleague understands on the first read.
 
 - Mix sentence lengths. Split the sentence that carries two thoughts. Keep the long sentence that carries one.
 - Have a view in explanation. Keep reference dry.
-- Be specific. Not "batch effects can cause issues" but "the second sequencing run lowers every library size by 30%".
+- Be specific. Not "batch effects can cause issues" but "the second sequencing run lowered every library size by 30%".
 
 ## Pick the mode first (Diátaxis)
 
@@ -77,5 +77,5 @@ A written report, such as a markdown file on the results of an experiment or ana
 ## Voice and repo specifics
 
 - Apply the **unslop** skill to every doc this skill touches. That skill owns the slop-pattern catalog: AI vocabulary, filler, hedging, formatting tells.
-- PR descriptions and commit messages are writing too. Every layer except the structure sections applies to them. A PR body is a briefing that a reviewer can read in under a minute. Do not paste logs, SHA lists, or metric tables. Link them.
+- PR descriptions and commit messages are writing too. Every layer except Diátaxis and the report structure applies to them. A PR body is a briefing that a reviewer can read in under a minute. Do not paste logs, SHA lists, or metric tables. Link them.
 - Write real paths. Make every count or tree claim true at the commit that lands it, and include the command that regenerates it.
