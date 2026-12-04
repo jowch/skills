@@ -43,7 +43,7 @@ A written report, such as a markdown file on the results of an experiment or ana
 
 ## Write sentences to the reader (Google developer style)
 
-- In docs, talk to the reader as "you", in the present tense. In reports, write what was done and found in the past tense, and established facts in the present tense.
+- In docs, talk to the reader as "you", in the present tense. In reports, state findings and established facts in the present tense, and what was done in the past tense.
 - Say who does what. Passive is fine only when the actor is unknown or beside the point.
 - Write instructions as commands. Put the condition before the instruction and the common case first.
 - No buzzwords, no figurative language, no "please", and never "simply", "easy", or "quickly" in a procedure.
