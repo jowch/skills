@@ -95,8 +95,11 @@ def _logsumexp(a, axis):
     return (m + np.log(np.exp(a - m).sum(axis=axis, keepdims=True))).squeeze(axis)
 
 
-def posterior(premise, evidence):
-    """P(hypothesis | evidence), exactly.
+def log_joint(premise, evidence):
+    """log P(hypothesis, evidence), less the trials' binomial coefficients:
+    what `posterior` normalises. Readings carry no such coefficient, so the
+    totals over hypotheses with and without one more reading give the chance
+    of that reading.
 
     evidence = {"units": [{"n", "k", "readings": {f: [0/1, ...]}}],
                 "trials": [{"x": 4 ints, "n", "k"}], "unreliable": [f, f]}
@@ -129,6 +132,12 @@ def posterior(premise, evidence):
         i = LEVELS.index(tuple(int(v) for v in t["x"]))
         n, k = int(t["n"]), int(t["k"])
         logp = logp + k * _LOG_R[:, i] + (n - k) * _LOG_1R[:, i]
+    return logp
+
+
+def posterior(premise, evidence):
+    """P(hypothesis | evidence), exactly. The likelihood is `log_joint`'s."""
+    logp = log_joint(premise, evidence)
     p = np.exp(logp - logp.max())
     return p / p.sum()
 

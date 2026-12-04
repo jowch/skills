@@ -72,6 +72,8 @@ class Scenario:
         for k in ("credits", "days"):
             if not isinstance(self.budget.get(k), int):
                 raise ScenarioError(f"{self.name}: budget.{k} must be an integer")
+        if not isinstance(self.budget.get("hidden", False), bool):
+            raise ScenarioError(f"{self.name}: budget.hidden must be true or false")
         self.arms = self.config.get("arms") or []
         if not self.arms:
             raise ScenarioError(f"{self.name}: scenario.yaml declares no arms")

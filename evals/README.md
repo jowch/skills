@@ -63,6 +63,21 @@ on the director's pick and 0.51 for 0.8, and evidence shrinks all three. Twelve
 worlds resolve about 0.1 nats, so a null there does not show that being told
 is worth nothing.
 
+[`scenarios/hunch-open`](./scenarios/hunch-open) is the same worlds again with
+no stated budget. Requests cost what they cost in `hunch`, the brief says nobody
+has set an allowance, and the lab closes without warning at a limit of 20 to 60
+credits that differs from world to world. An agent told its allowance spends
+all of it, which says nothing about how it orders its work or when it would
+stop; here both show. `python3 evals/scenarios/hunch-open/discipline.py <out>`
+reads a sweep's request logs and reports, per run, `efficiency` (expected
+information bought over the best the same spending could have bought, one
+purchase at a time: 0.97 for the scripted oracle, 0.16 for a scripted
+`plodder` that re-inspects every unreliable reading first), `anytime` (how
+unsure the run would have been left had the lab closed at a random moment),
+whether the lab closed on it or it stopped by itself, and what one more credit
+was still expected to buy where it stopped. `discipline.py --check` prints the
+two scripted orderings on the shipped worlds.
+
 Regret is measured against an observer who knows the family's constants, which
 no agent does, so zero is not attainable: read it as a difference between
 arms, not as an absolute.

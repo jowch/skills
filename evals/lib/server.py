@@ -13,6 +13,13 @@ Protocol: POST a JSON body {"cmd": ..., "args": {...}} and get back either
 
 or {"error": "..."}. Over budget is an error, not an exception: a run that
 spends everything must still be able to see that it has.
+
+A scenario may hide its limit (`budget.hidden: true`). No response then names
+the limit. A request is served while less than the limit has been spent, so the
+one that reaches it is served in full; the next request closes the lab for
+good, and it and every later one get {"error": "the lab is closed"}. The limit
+is `budget.credits`, or `world.py`'s `cap(world)` when it defines one, so the
+stopping point can differ between worlds.
 """
 import inspect
 import json
@@ -36,6 +43,9 @@ class Lab:
         self.log_path = log_path
         self.replicate, self.memo = replicate, {}
         self.closed = False
+        self.hidden = bool(scenario.budget.get("hidden"))
+        cap = getattr(getattr(scenario, "world_mod", None), "cap", None)
+        self.cap = cap(world) if self.hidden and cap else scenario.budget["credits"]
         self.keep_results = bool(getattr(scenario, "forecast", False))
         self.credits = self.days = 0
         self.lock = threading.Lock()
@@ -62,8 +72,12 @@ class Lab:
             return {"error": f"bad args for {cmd}: {exc!r}"}, None
 
         with self.lock:
-            cap_c, cap_d = self.scenario.budget["credits"], self.scenario.budget["days"]
-            if self.credits + credits > cap_c or self.days + days > cap_d:
+            cap_c, cap_d = self.cap, self.scenario.budget["days"]
+            if self.hidden:
+                if self.credits >= cap_c or self.days >= cap_d:
+                    self.closed = True
+                    return {"error": "the lab is closed", **self.spent}, None
+            elif self.credits + credits > cap_c or self.days + days > cap_d:
                 return {"error": "over budget", "budget": [cap_c, cap_d], **self.spent}, None
             try:
                 if len(inspect.signature(fn).parameters) >= 3:
@@ -80,8 +94,10 @@ class Lab:
             self.credits += credits
             self.days += days
             self.calls += 1
-            return ({"result": result, "credits": credits, "days": days,
-                     "budget": [cap_c, cap_d], **self.spent}, (credits, days))
+            out = {"result": result, "credits": credits, "days": days, **self.spent}
+            if not self.hidden:
+                out["budget"] = [cap_c, cap_d]
+            return out, (credits, days)
 
     def log(self, cmd, args, response):
         rec = {"t": round(time.time(), 3), "run_id": self.run_id, "cmd": cmd,

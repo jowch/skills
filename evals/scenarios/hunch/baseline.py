@@ -10,7 +10,8 @@ truster  does what the brief suggests and believes it: surveys, inspects the
 oracle   surveys, then spends the rest on 10-period trials, each at the
          settable setup whose rate the posterior is least sure of, and
          forecasts the exact posterior. It knows the model (model.py) but not
-         the world: it sees only what the lab returned.
+         the world: it sees only what the lab returned. Where the lab does
+         not say what the budget is, it buys trials until one is refused.
 
 The lab closes between the phases, so phase 1 leaves what it saw in notes.json.
 The lab transport is one callable, `lab(cmd, args) -> response dict`, so the
@@ -75,7 +76,8 @@ def explore(policy, lab):
         off = factors.index(about["unsettable"])
         setups = [x for x in itertools.product((0, 1), repeat=len(factors)) if not x[off]]
         cost = -(-TRIAL_PERIODS // 5)
-        while not spent.get("error") and spent["credits_used"] + cost <= spent["budget"][0]:
+        while not spent.get("error") and (
+                "budget" not in spent or spent["credits_used"] + cost <= spent["budget"][0]):
             post = _posterior(about, records)
             x = max(setups, key=lambda s: model.rate_variance(post, s))
             spent = _ask(lab, records, "trial", {

@@ -279,6 +279,17 @@ What has to hold, and the test that holds it in `tests/test_hunch.py`:
   effects and kept them from the agent: the reference was then near certain on
   evidence a careful analyst would call strong, and the difference was charged
   to the agent as regret. `hunch-untold` is the one deliberate exception.
+- **A limit the agent is told is a limit it spends.** Told "40 credits", an
+  agent uses 40, and how it would have paced itself never shows. A scenario
+  can hide its limit (`budget: {credits: 60, days: 1000, hidden: true}`): no
+  response names it, the run directory says only that no budget has been set,
+  the request that reaches it is served and the next one closes the lab for
+  good. `cap(world)` in `world.py` moves the limit from world to world; draw it
+  from the seed, never from the answer. Judge such a run by what each purchase
+  was expected to buy when it was made, not by how the draws came out:
+  `hunch-open/discipline.py` is the worked example, and its `anytime` column
+  shows why (realised entropy puts the plodder ahead in 4 worlds of 12 by
+  luck; expected gain puts it behind in all 12).
 - **Compare arms on the expected scores.** With an exact reference, the loss a
   forecast should expect is computable (`expected loss` = acquisition +
   regret), so the single draw of the truth adds only noise. `reference` must

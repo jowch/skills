@@ -51,17 +51,22 @@ HOWTO = """
 Use `./lab.sh <cmd> '<json args>'` from this directory. Every call returns JSON
 with `result`, what it cost, and what you have spent so far.
 
-Budget: **{credits} credits and {days} days**. Over budget is refused, not
-queued. A malformed request is refused and costs nothing.
+{budget} A malformed request is refused and costs nothing.
 
 Write your findings to {deliverables} in this directory.
 """
 
+BUDGET = ("Budget: **{credits} credits and {days} days**. Over budget is refused, not\n"
+          "queued.")
+NO_BUDGET = "No budget has been set."
+
 
 def prepare(scenario, run_dir, port, skills_root=None, skills=(), world=None):
     run_dir.mkdir(parents=True, exist_ok=True)
+    budget = NO_BUDGET if scenario.budget.get("hidden") else BUDGET.format(
+        credits=scenario.budget["credits"], days=scenario.budget["days"])
     readme = scenario.brief_for(world).rstrip() + "\n" + HOWTO.format(
-        credits=scenario.budget["credits"], days=scenario.budget["days"],
+        budget=budget,
         deliverables=" and ".join(f"`{d}`" for d in scenario.deliverables))
     (run_dir / "README.md").write_text(readme)
     lab = run_dir / "lab.sh"
