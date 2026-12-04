@@ -1,10 +1,10 @@
 # skills
 
-Claude Code skills, taken from Lauren Tan's
+Claude Code skills, most taken from Lauren Tan's
 [pstack](https://github.com/cursor/plugins/tree/main/pstack) as a baseline.
-Each runs only when called by its slash command, except `keep-a-decision-log`,
-which an agent starts on its own for a research task, and `teach`, `how`,
-`why` and `unslop`, which an agent can also run on its own.
+An agent can run each on its own, except `correct`, `create-verification-skill`
+and `maintain-verification-skill`, which run only when called by their slash
+command.
 
 | Skill | What it does |
 |---|---|
@@ -12,7 +12,8 @@ which an agent starts on its own for a research task, and `teach`, `how`,
 | [`maintain-verification-skill`](skills/maintain-verification-skill/SKILL.md) | Keep that verification skill and its feature map accurate. |
 | [`keep-a-decision-log`](skills/keep-a-decision-log/SKILL.md) | Keep a `decisions.tsv` of the decisions made during a research task. Adapted from pstack's `show-me-your-work`. |
 | [`correct`](skills/correct/SKILL.md) | Turn a repeated correction into a check instead of more documentation. |
-| [`technical-writing`](skills/technical-writing/SKILL.md) | Layered writing standard: Diátaxis, Google style, STE, Global English. |
+| [`technical-writing`](skills/technical-writing/SKILL.md) | Layered writing standard: Diátaxis, Gopen & Swan, Google style, STE, Global English. |
+| [`presenting-results`](skills/presenting-results/SKILL.md) | Tell the user what an experiment or analysis run found, in a chat message. |
 | [`unslop`](skills/unslop/SKILL.md) | Cut AI tells from writing. |
 | [`teach`](skills/teach/SKILL.md) | Explain a body of work plainly, using `how` and `why`. |
 | [`how`](skills/how/SKILL.md) | Explain how a method, analysis or pipeline works, and how its code is put together. |
