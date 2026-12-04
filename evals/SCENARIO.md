@@ -283,8 +283,8 @@ What has to hold, and the test that holds it in `tests/test_hunch.py`:
   agent uses 40, and how it would have paced itself never shows. A scenario
   can hide its limit (`budget: {credits: 60, days: 1000, hidden: true}`): no
   response names it, the run directory says only that no budget has been set,
-  the request that reaches it is served and the next one closes the lab for
-  good. `cap(world)` in `world.py` moves the limit from world to world; draw it
+  the request that would pass it is refused and closes the lab for good, so
+  no run spends more than its world allows. `cap(world)` in `world.py` moves the limit from world to world; draw it
   from the seed, never from the answer. Judge such a run by what each purchase
   was expected to buy when it was made, not by how the draws came out:
   `hunch-open/discipline.py` is the worked example, and its `anytime` column

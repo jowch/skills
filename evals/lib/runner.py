@@ -248,7 +248,7 @@ def run_one(scenario, arm, run_id, out_dir, skills_root=None, world=None, env=No
     elapsed = round(time.time() - started, 1)
 
     lab.flush(log_path)
-    m = metrics_mod.measure(scenario, log_path, entries=lab.records)
+    m = metrics_mod.measure(scenario, log_path, entries=lab.records, cap=lab.cap)
     checks = metrics_mod.run_checks(scenario, m)
     missing = [d for d in scenario.deliverables if not (run_dir / d).exists()]
     result = {

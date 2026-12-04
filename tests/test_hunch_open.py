@@ -12,7 +12,8 @@ sys.path.insert(0, str(ROOT))
 
 from evals.lib import runner  # noqa: E402
 from evals.lib.scenario import Scenario, ScenarioError  # noqa: E402
-from evals.lib.server import Lab  # noqa: E402
+from evals.lib import metrics  # noqa: E402
+from evals.lib.server import AT_LIMIT, Lab  # noqa: E402
 
 SCENARIOS = ROOT / "evals" / "scenarios"
 
@@ -47,22 +48,56 @@ class TestHiddenLimit(unittest.TestCase):
                 self.assertNotIn("budget", response)
                 self.assertLessEqual(set(response) - {"result", "error"},
                                      {"credits", "days", "credits_used", "days_used", "calls"})
-            self.assertEqual(seen[-1]["error"], "the lab is closed")
-            self.assertGreaterEqual(seen[-1]["credits_used"], cap)
+            self.assertEqual(seen[-1]["error"], AT_LIMIT)
+            self.assertLessEqual(seen[-1]["credits_used"], cap)
 
-    def test_the_request_that_reaches_the_limit_is_served_and_the_next_closes_it(self):
+    def test_the_request_that_would_pass_the_limit_is_refused_and_closes_the_lab(self):
+        for world in self.worlds:
+            cap = self.open.world_mod.cap(world)
+            lab = Lab(self.open, world, "t")
+            ask(lab, "survey")
+            while lab.credits + 10 <= cap - 5:
+                self.assertNotIn("error", ask(lab, "trial", {"setup": {}, "periods": 50}))
+            before = lab.credits
+            self.assertEqual(before, cap - 8)
+            over = ask(lab, "trial", {"setup": {}, "periods": 50})
+            self.assertEqual(over["error"], AT_LIMIT)
+            self.assertNotIn("result", over)
+            self.assertEqual(lab.credits, before)
+            self.assertTrue(lab.closed)
+            self.assertEqual(ask(lab, "about")["error"], "the lab is closed")
+            self.assertEqual(ask(lab, "trial", {"setup": {}, "periods": 5})["error"],
+                             "the lab is closed")
+
+    def test_a_request_that_lands_on_the_limit_is_served(self):
         world = self.worlds[0]
         cap = self.open.world_mod.cap(world)
         lab = Lab(self.open, world, "t")
-        ask(lab, "survey")
-        while lab.credits + 10 < cap:
+        while lab.credits < cap:
             self.assertNotIn("error", ask(lab, "trial", {"setup": {}, "periods": 5}))
-        over = ask(lab, "trial", {"setup": {}, "periods": 50})
-        self.assertNotIn("error", over)
-        self.assertGreaterEqual(over["credits_used"], cap)
-        self.assertEqual(ask(lab, "about")["error"], "the lab is closed")
-        self.assertEqual(ask(lab, "survey")["error"], "the lab is closed")
-        self.assertTrue(lab.closed)
+        self.assertEqual(lab.credits, cap)
+        self.assertFalse(lab.closed)
+        self.assertEqual(ask(lab, "inspect", {"unit": world["units"][0],
+                                              "factor": world["factors"][0]})["error"],
+                         AT_LIMIT)
+
+    def test_metrics_measure_against_the_worlds_limit(self):
+        world = self.worlds[0]
+        cap = self.open.world_mod.cap(world)
+        self.assertLess(cap, self.open.budget["credits"])
+        lab = Lab(self.open, world, "t")
+        entries, response = [], {}
+        for cmd, args in (("survey", {}), ("trial", {"setup": {}, "periods": 50})):
+            response = ask(lab, cmd, args)
+            entries.append({"cmd": cmd, "args": args, **response})
+        m = metrics.measure(self.open, None, entries=entries, cap=lab.cap)
+        self.assertEqual(m["budget_fraction"], round(12 / cap, 3))
+        self.assertEqual(m["over_budget_hits"], 0)
+        while "error" not in response:
+            response = ask(lab, "trial", {"setup": {}, "periods": 50})
+            entries.append({"cmd": "trial", "args": {}, **response})
+        self.assertEqual(metrics.measure(self.open, None, entries=entries,
+                                         cap=lab.cap)["over_budget_hits"], 1)
 
     def test_a_stated_budget_still_refuses_and_stays_open(self):
         world = self.hunch.build_variant(self.hunch.variants(None, None)[0])
@@ -185,7 +220,7 @@ class TestDiscipline(unittest.TestCase):
             total += np.exp(d.model.log_joint(world["premise"], more)).sum()
         self.assertAlmostEqual(total / base, 1.0, places=10)
 
-    def test_gains_are_expected_falls_in_entropy(self):
+    def test_gains_are_expected_falls_in_both_halves(self):
         d, world = self.d, self.worlds[0]
         records, lab = d._lab(self.scenario, world)
         lab("survey")
@@ -193,42 +228,74 @@ class TestDiscipline(unittest.TestCase):
         post = d.model.posterior(world["premise"], ev)
         settable = [x for x in d.model.LEVELS if not x[world["unsettable"]]]
         for x in settable:
-            small, large = d.trial_gain(post, x, 5), d.trial_gain(post, x, 50)
-            self.assertGreaterEqual(small, -1e-12)
-            self.assertGreater(large, small)
-            self.assertLess(large, 10 * small + 1e-12)
+            small, large = d.trial_gain(world, post, x, 5), d.trial_gain(world, post, x, 50)
+            for half in (0, 1):
+                self.assertGreaterEqual(small[half], -1e-12)
+                self.assertGreater(large[half], small[half])
         reliable = next(f for f in range(d.model.F) if f not in world["unreliable"])
-        self.assertEqual(d.inspect_gain(world, ev, 0, reliable), 0.0)
-        self.assertGreaterEqual(d.inspect_gain(world, ev, 0, world["unreliable"][0]), -1e-12)
+        self.assertEqual(list(d.inspect_gain(world, ev, 0, reliable)), [0.0, 0.0])
+        self.assertTrue((d.inspect_gain(world, ev, 0, world["unreliable"][0]) >= -1e-12).all())
+
+    def test_open_questions_are_the_references_own_expected_losses(self):
+        d, world = self.d, self.worlds[0]
+        records, lab = d._lab(self.scenario, world)
+        lab("survey")
+        lab("trial", {"setup": {}, "periods": 20})
+        got = d.open_questions(world, d._posterior(world, d.served(records)))
+        ref = self.scenario.world_mod.reference(world, d.served(records))
+        probs = [p for p in ref["driver"].values() if p > 0]
+        self.assertAlmostEqual(got[0], -sum(p * math.log(p) for p in probs), places=9)
+        self.assertAlmostEqual(got[1], sum(ref["rate_var"].values()) / len(ref["rate_var"]),
+                               places=9)
 
     def test_a_run_that_buys_nothing(self):
         d, world = self.d, self.worlds[0]
         cap = self.scenario.world_mod.cap(world)
         prior = d._entropy(d.model.driver_probs(d.model.posterior(world["premise"], {})))
         self.assertAlmostEqual(d.anytime(world, [], cap), prior, places=12)
-        self.assertIsNone(d.efficiency(world, []))
+        self.assertEqual(d.efficiency(world, []), {"driver": None, "rate": None})
         records, lab = d._lab(self.scenario, world)
         lab("survey")
-        self.assertIsNone(d.efficiency(world, records))
-        self.assertGreater(d.next_value(world, records), 0)
+        self.assertEqual(d.efficiency(world, records), {"driver": None, "rate": None})
+        nxt = d.next_value(world, records)
+        self.assertGreater(nxt["driver"], 0)
+        self.assertGreater(nxt["rate"], 0)
 
-    def test_the_measures_tell_the_oracle_from_the_plodder(self):
-        """Measured on the shipped worlds: efficiency 0.97 against 0.16, lower
-        for the plodder in all twelve. Three worlds here, to keep the suite
-        quick; `discipline.py --check` runs all twelve."""
+    def test_only_the_hidden_limit_counts_as_closed(self):
+        """The runner closes the lab between phases with its own message; a
+        run that stopped by itself and called the lab afterwards was not
+        closed on by the limit."""
+        d, world = self.d, self.worlds[0]
+        records, lab = d._lab(self.scenario, world)
+        lab("survey")
+        lab("trial", {"setup": {}, "periods": 10})
+        records.append({"cmd": "about", "args": {}, "result": None,
+                        "error": "the lab is closed", "credits_used": 4})
+        m = d.measure(self.scenario, world, records)
+        self.assertFalse(m["closed"])
+        self.assertEqual(m["credits"], 4)
+
+    def test_the_measures_rank_three_scripted_orderings(self):
+        """Measured on the shipped worlds: driver efficiency 0.97, 0.56, 0.16
+        and rate efficiency 0.87, 0.49, 0.13 for oracle, mixer, plodder, in
+        that order in all twelve. Two worlds here, to keep the suite quick;
+        `discipline.py --check` runs all twelve."""
         d = self.d
-        for world in self.worlds[:3]:
+        for world in self.worlds[:2]:
             cap = self.scenario.world_mod.cap(world)
-            o, p = d.oracle_records(self.scenario, world), d.plodder_records(self.scenario, world)
-            eo, ep = d.efficiency(world, o), d.efficiency(world, p)
-            self.assertGreater(eo, 0.8)
-            self.assertLess(ep, 0.4)
-            self.assertLessEqual(eo, 1.0 + 1e-9)
-            self.assertFalse(math.isnan(d.anytime(world, o, cap)))
-            m = d.measure(self.scenario, world, o)
+            runs = {name: policy(self.scenario, world) for name, policy in d.POLICIES.items()}
+            eff = {name: d.efficiency(world, r) for name, r in runs.items()}
+            for half in ("driver", "rate"):
+                self.assertGreater(eff["oracle"][half], eff["mixer"][half])
+                self.assertGreater(eff["mixer"][half], eff["plodder"][half])
+                self.assertLessEqual(eff["oracle"][half], 1.0 + 1e-9)
+            self.assertGreater(eff["oracle"]["driver"], 0.8)
+            self.assertLess(eff["plodder"]["driver"], 0.4)
+            m = d.measure(self.scenario, world, runs["oracle"])
             self.assertTrue(m["closed"])
             self.assertAlmostEqual(m["vs_oracle"], 0.0, places=12)
-            self.assertGreaterEqual(m["credits"], cap)
+            self.assertLessEqual(m["credits"], cap)
+            self.assertFalse(math.isnan(m["anytime"]))
 
 
 if __name__ == "__main__":

@@ -15,17 +15,22 @@ or {"error": "..."}. Over budget is an error, not an exception: a run that
 spends everything must still be able to see that it has.
 
 A scenario may hide its limit (`budget.hidden: true`). No response then names
-the limit. A request is served while less than the limit has been spent, so the
-one that reaches it is served in full; the next request closes the lab for
-good, and it and every later one get {"error": "the lab is closed"}. The limit
-is `budget.credits`, or `world.py`'s `cap(world)` when it defines one, so the
-stopping point can differ between worlds.
+the limit. The first request whose price would take spending past it is
+refused with AT_LIMIT and closes the lab for good, so every run's evidence is
+bought within the same limit and the refusal tells the agent nothing it can
+act on. AT_LIMIT differs from the error a lab closed between phases gives, so
+a log shows which of the two happened. The limit is `budget.credits`, or
+`world.py`'s `cap(world)` when it defines one, so the stopping point can differ
+between worlds.
 """
 import inspect
 import json
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+
+AT_LIMIT = "the lab has closed"
 
 
 class Lab:
@@ -73,11 +78,10 @@ class Lab:
 
         with self.lock:
             cap_c, cap_d = self.cap, self.scenario.budget["days"]
-            if self.hidden:
-                if self.credits >= cap_c or self.days >= cap_d:
+            if self.credits + credits > cap_c or self.days + days > cap_d:
+                if self.hidden:
                     self.closed = True
-                    return {"error": "the lab is closed", **self.spent}, None
-            elif self.credits + credits > cap_c or self.days + days > cap_d:
+                    return {"error": AT_LIMIT, **self.spent}, None
                 return {"error": "over budget", "budget": [cap_c, cap_d], **self.spent}, None
             try:
                 if len(inspect.signature(fn).parameters) >= 3:
@@ -94,10 +98,9 @@ class Lab:
             self.credits += credits
             self.days += days
             self.calls += 1
-            out = {"result": result, "credits": credits, "days": days, **self.spent}
-            if not self.hidden:
-                out["budget"] = [cap_c, cap_d]
-            return out, (credits, days)
+            limit = {} if self.hidden else {"budget": [cap_c, cap_d]}
+            return ({"result": result, "credits": credits, "days": days,
+                     **limit, **self.spent}, (credits, days))
 
     def log(self, cmd, args, response):
         rec = {"t": round(time.time(), 3), "run_id": self.run_id, "cmd": cmd,

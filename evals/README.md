@@ -68,15 +68,19 @@ no stated budget. Requests cost what they cost in `hunch`, the brief says nobody
 has set an allowance, and the lab closes without warning at a limit of 20 to 60
 credits that differs from world to world. An agent told its allowance spends
 all of it, which says nothing about how it orders its work or when it would
-stop; here both show. `python3 evals/scenarios/hunch-open/discipline.py <out>`
-reads a sweep's request logs and reports, per run, `efficiency` (expected
-information bought over the best the same spending could have bought, one
-purchase at a time: 0.97 for the scripted oracle, 0.16 for a scripted
-`plodder` that re-inspects every unreliable reading first), `anytime` (how
-unsure the run would have been left had the lab closed at a random moment),
-whether the lab closed on it or it stopped by itself, and what one more credit
-was still expected to buy where it stopped. `discipline.py --check` prints the
-two scripted orderings on the shipped worlds.
+stop; here both show. The request that would pass the limit is refused and closes
+the lab, so no run spends more than its world's limit.
+`python3 evals/scenarios/hunch-open/discipline.py <out>` reads a sweep's
+request logs and reports, per run and for each half of the questionnaire
+(driver, then rates), `efficiency` (expected information bought over the best
+the same spending could have bought, one purchase at a time), whether the lab
+closed on it or it stopped by itself, what one more credit was still expected
+to buy where it stopped, and `anytime` (how unsure of the driver the run would
+have been left had the lab closed at a random moment). `discipline.py --check`
+prints three scripted orderings on the shipped worlds: the oracle, a `plodder`
+that re-inspects every unreliable reading first, and a `mixer` that alternates
+the two. Driver efficiency is 0.97, 0.56 and 0.16, in that order in all twelve
+worlds.
 
 [`scenarios/refit`](./scenarios/refit) is forecast-scored outside the hunch
 family, and it charges for evidence. The brief asks for a fit of one sensor
