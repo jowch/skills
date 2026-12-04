@@ -19,13 +19,13 @@ End with one of these, and say which:
 
 ## Edit scope
 
-Edit only `verify/`: its README, the three TSVs, its checks and `run.sh`. Do not edit the copied `verify_audit.py` or `figure_sheet.py`. When they fall behind, copy them again from `verification-strategy`. Never edit analysis code or committed outputs during this pass. When the map describes something the pipeline no longer does, it is either map drift (fix the map) or a real regression (report it, and do not paper over it in the map).
+Edit only `verify/`: its README, `inputs.tsv`, `outputs.tsv`, `inspections.tsv`, its checks and `run.sh`. `replication.tsv` belongs to the plan, not the map: change the replicate unit only with the user's approval, or, with no user present, as a `research-log` decision row. Do not edit the copied `verify_audit.py` or `figure_sheet.py`. When they fall behind, copy them again from `verification-strategy`. Never edit analysis code or committed outputs during this pass. When the map describes something the pipeline no longer does, it is either map drift (fix the map) or a real regression (report it, and do not paper over it in the map).
 
 ## The pass
 
 0. **Find the suite.** Look for a `verify/` directory with an output map. If there are several, ask which. If there is none, stop and point to `verification-strategy`.
 
-1. **Index hygiene.** Read `verify/README.md` and the three TSVs. Fix missing, extra, duplicate or dead rows: an output that no longer exists, a shipped output the map never listed, a check file that was deleted.
+1. **Index hygiene.** Read `verify/README.md` and the TSVs. Fix missing, extra, duplicate or dead rows: an output that no longer exists, a shipped output the map never listed, a check file that was deleted.
 
 2. **Doctor.** Run the suite's doctor. An input that changed without its outputs being rebuilt is the first finding, and everything downstream of it stays unverified until those outputs are rebuilt.
 
