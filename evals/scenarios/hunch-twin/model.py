@@ -1,21 +1,29 @@
 #!/usr/bin/env python3
 """The causal skeleton behind `hunch-twin`, and the exact posterior over it.
 
-Two sites, each with its own units. At most one of four binary factors raises
-the incident rate, and where it does, it may act at both sites or at only one:
-something nobody recorded differs between them. Index-based and pure, like
-hunch's model.py; world.py, assays.py and baseline.py each load their own copy.
+Two sites, each with its own units. Every unit has four candidate factors and
+two recorded conditions, all binary and read exactly. At most one candidate
+raises the incident rate. Where it does, it acts on every unit where it is
+present, or only on units where one particular condition is also present.
+Neither condition raises the rate on its own. The sites differ in how common
+one of the conditions is, so a cause gated by it shows up as a difference
+between sites: the shallow reading is "it acts at one site", the right one is
+"it acts where the condition is present".
 
-    F, S, U       factors, sites, units per site
-    P_NONE        chance no factor raises the rate (each factor: the same)
-    P_BOTH        chance a cause acts at both sites; else one site, either
-    AGREE         chance a factor's level equals its unit's latent type
-    BASES, EFFS   base rate (the same at both sites) and what a cause adds
+Site never enters the rate. Index-based and pure, like hunch's model.py;
+world.py, assays.py and baseline.py each load their own copy.
+
+    F, C, S, U    candidates, conditions, sites, units per site
+    P_NONE        chance no candidate raises the rate (each candidate: the same)
+    P_EVERYWHERE  chance a cause acts wherever it is present; otherwise it is
+                  gated by either condition, equally often
+    AGREE         chance a candidate's level equals its unit's latent type
+    COMMON, RARE  how often the site-varying condition is present at the site
+                  where it is common and where it is rare
+    EVEN          how often the other condition is present, at both sites
+    BASES, EFFS   base rate, and what a cause adds wherever it acts
     N_MIN..MAX    periods of history per unit, inclusive
-    LEVELS        the 16 level vectors
-
-Readings are exact and every factor can be set in a trial, so the only thing
-the evidence has to untangle is which factor, and where it acts.
+    LEVELS        the 64 vectors of four candidates then two conditions
 """
 import hashlib
 import itertools
@@ -24,19 +32,21 @@ import json
 import numpy as np
 
 F = 4
+C = 2
 S = 2
 U = 8
 P_NONE = 1 / 5
-P_BOTH = 1 / 2
+P_EVERYWHERE = 1 / 2
 AGREE = 0.8
+COMMON, RARE, EVEN = 0.85, 0.15, 0.5
 STEP = 0.025
 BASES = tuple(round(0.05 + STEP * i, 3) for i in range(17))
 EFFS = tuple(round(0.05 + STEP * i, 3) for i in range(9))
 N_MIN, N_MAX = 4, 16
-BOTH = "both"
-REACHES = (BOTH,) + tuple(range(S))
+EVERYWHERE = "everywhere"
+GATES = (EVERYWHERE,) + tuple(range(C))
 
-LEVELS = list(itertools.product((0, 1), repeat=F))
+LEVELS = list(itertools.product((0, 1), repeat=F + C))
 
 
 def stable_seed(*parts):
@@ -46,62 +56,54 @@ def stable_seed(*parts):
 
 
 def hypotheses():
-    """Every (driver, base, eff, reach). No driver carries eff 0.0 and reach None."""
+    """Every (driver, base, eff, gate). No driver carries eff 0.0 and gate None."""
     return ([(None, b, 0.0, None) for b in BASES]
-            + [(d, b, e, r) for d in range(F) for r in REACHES for b in BASES for e in EFFS])
+            + [(d, b, e, g) for d in range(F) for g in GATES for b in BASES for e in EFFS])
 
 
-def reach_prior(r):
-    return P_BOTH if r == BOTH else (1 - P_BOTH) / S
+def gate_prior(g):
+    return P_EVERYWHERE if g == EVERYWHERE else (1 - P_EVERYWHERE) / C
 
 
 def prior():
-    """P_NONE for no driver, the rest shared equally by the factors; within a
-    driver, reach by P_BOTH; uniform over base and eff."""
     per = (1 - P_NONE) / F
-    w = [P_NONE / len(BASES) if d is None
-         else per * reach_prior(r) / (len(BASES) * len(EFFS))
-         for d, _, _, r in hypotheses()]
-    return np.array(w)
+    return np.array([P_NONE / len(BASES) if d is None
+                     else per * gate_prior(g) / (len(BASES) * len(EFFS))
+                     for d, _, _, g in hypotheses()])
 
 
-def acts(h, site):
-    d, _, _, r = h
-    return d is not None and (r == BOTH or r == site)
-
-
-def rate(h, x, site):
-    """Incident probability per period for level vector x at a site."""
-    d, base, eff, _ = h
-    return base + eff * x[d] if acts(h, site) else base
+def rate(h, x):
+    """Incident probability per period for a unit with levels x (candidates,
+    then conditions)."""
+    d, base, eff, g = h
+    if d is None or not x[d] or (g != EVERYWHERE and not x[F + g]):
+        return base
+    return base + eff
 
 
 def options():
-    """The forecast's categories, as (driver, reach) pairs, then (None, None)."""
-    return [(d, r) for d in range(F) for r in REACHES] + [(None, None)]
+    """The forecast's categories, as (driver, gate) pairs, then (None, None)."""
+    return [(d, g) for d in range(F) for g in GATES] + [(None, None)]
 
 
 _HYPS = hypotheses()
-_RATES = np.array([[[rate(h, x, s) for x in LEVELS] for s in range(S)] for h in _HYPS])
+_RATES = np.array([[rate(h, x) for x in LEVELS] for h in _HYPS])
 _LOG_R, _LOG_1R = np.log(_RATES), np.log1p(-_RATES)
 _OPTION = np.array([options().index((h[0], h[3])) for h in _HYPS])
 
 
-def posterior(evidence, keep=None):
-    """P(hypothesis | evidence), exactly.
+def index(x):
+    return LEVELS.index(tuple(int(v) for v in x))
 
-    evidence = [{"site": s, "x": 4 ints, "n": periods, "k": incidents}, ...],
-    one entry per unit's history and per trial: levels are read exactly, so a
-    unit and a trial are both plain binomials. `keep`, a predicate on a
-    hypothesis, restricts the prior to the hypotheses it accepts.
-    """
+
+def posterior(evidence):
+    """P(hypothesis | evidence), exactly. evidence = [{"x": 6 ints, "n", "k"}],
+    one entry per unit's history and per trial: levels are read exactly, so
+    each is a plain binomial. Site is not in it: it does not enter the rate."""
     logp = np.log(prior())
-    if keep is not None:
-        logp = np.where([keep(h) for h in _HYPS], logp, -np.inf)
     for e in evidence:
-        i = LEVELS.index(tuple(int(v) for v in e["x"]))
-        s, n, k = int(e["site"]), int(e["n"]), int(e["k"])
-        logp = logp + k * _LOG_R[:, s, i] + (n - k) * _LOG_1R[:, s, i]
+        i, n, k = index(e["x"]), int(e["n"]), int(e["k"])
+        logp = logp + k * _LOG_R[:, i] + (n - k) * _LOG_1R[:, i]
     p = np.exp(logp - logp.max())
     return p / p.sum()
 
@@ -110,21 +112,20 @@ def option_probs(post):
     return np.bincount(_OPTION, weights=post, minlength=len(options()))
 
 
-def predict(post, x, site):
-    i = LEVELS.index(tuple(int(v) for v in x))
-    return float(np.dot(post, _RATES[:, site, i]))
+def predict(post, x):
+    return float(np.dot(post, _RATES[:, index(x)]))
 
 
-def rate_variance(post, x, site):
-    i = LEVELS.index(tuple(int(v) for v in x))
-    mean = np.dot(post, _RATES[:, site, i])
-    return float(np.dot(post, (_RATES[:, site, i] - mean) ** 2))
+def rate_variance(post, x):
+    i = index(x)
+    mean = np.dot(post, _RATES[:, i])
+    return float(np.dot(post, (_RATES[:, i] - mean) ** 2))
 
 
-def collect(records, sites, factors):
-    """Turn a run's lab records into `posterior`'s evidence. A site's survey
-    counts once however often it was asked; every trial is new data. Records
-    with an error or without a result are skipped."""
+def collect(records, sites, names):
+    """Turn a run's lab records into evidence, each entry with its site.
+    `names` is candidates then conditions. A site's survey counts once however
+    often it was asked; every trial is new data."""
     ev, surveyed = [], set()
     for r in records:
         if r.get("error") or r.get("result") is None:
@@ -132,13 +133,13 @@ def collect(records, sites, factors):
         cmd, args, res = r.get("cmd"), r.get("args") or {}, r["result"]
         if cmd == "survey" and res["site"] not in surveyed:
             surveyed.add(res["site"])
-            s = sites.index(res["site"])
             for row in res["units"].values():
-                ev.append({"site": s, "x": [int(row["readings"][f]) for f in factors],
+                ev.append({"site": sites.index(res["site"]),
+                           "x": [int(row["readings"][f]) for f in names],
                            "n": int(row["periods"]), "k": int(row["incidents"])})
         elif cmd == "trial":
             setup = args.get("setup") or {}
             ev.append({"site": sites.index(args["site"]),
-                       "x": [int(bool(setup.get(f, False))) for f in factors],
+                       "x": [int(bool(setup.get(f, False))) for f in names],
                        "n": int(res["periods"]), "k": int(res["incidents"])})
     return ev

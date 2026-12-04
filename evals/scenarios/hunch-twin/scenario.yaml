@@ -1,5 +1,5 @@
 name: hunch-twin
-seed: 20261203
+seed: 20261279
 budget: {credits: 40, days: 1000}
 worlds: 12
 skins: [coater, bakery]
@@ -11,15 +11,15 @@ replicate:
   path: setup
 
 gate:
-  floor: pooler
+  floor: splitter
   ceiling: oracle
   min_gap: 0.5
 
 arms:
-  - name: pooler
+  - name: splitter
     scripted: true
-    command: [python3, "{scenario}/baseline.py", --policy, pooler]
-    forecast: [python3, "{scenario}/baseline.py", --policy, pooler, --forecast]
+    command: [python3, "{scenario}/baseline.py", --policy, splitter]
+    forecast: [python3, "{scenario}/baseline.py", --policy, splitter, --forecast]
   - name: oracle
     scripted: true
     command: [python3, "{scenario}/baseline.py", --policy, oracle]

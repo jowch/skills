@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """What an agent may ask the hunch-twin world, and what it costs.
 
-Noise is paired across arms as in hunch: each (site, setup) has one stream of
-per-period outcomes, seeded from the world and the replicate, and a trial takes
-the next `periods` of it. Never from the arm or the order of other requests.
+A survey reads the candidates and the conditions of every unit at one site; a
+trial sets both at that site's test unit. Noise is paired across arms as in
+hunch: each (site, setup) has one stream of per-period outcomes, seeded from
+the world and the replicate, and a trial takes the next `periods` of it.
 """
 import importlib.util
 import json
@@ -42,14 +43,16 @@ def _index(names, name, what):
 def about(args, world, ctx=None):
     """Everything public, in one place."""
     return {"sites": world["sites"], "units": world["units"],
-            "factors": world["factors"], "period": world["period"],
+            "factors": world["factors"], "conditions": world["conditions"],
+            "period": world["period"],
             "incident": world["incident"], "trial_periods": [MIN_PERIODS, MAX_PERIODS]}
 
 
 def survey(args, world, ctx=None):
-    """One site's standing record: each unit's readings, periods and incidents."""
+    """One site's standing record: each unit's readings (candidates and
+    conditions), periods and incidents."""
     s = _index(world["sites"], (args or {}).get("site"), "site")
-    f = world["factors"]
+    f = world["factors"] + world["conditions"]
     return {"site": world["sites"][s], "units": {
         name: {"periods": world["periods"][s][u], "incidents": world["incidents"][s][u],
                "readings": {f[j]: bool(world["levels"][s][u][j]) for j in range(len(f))}}
@@ -57,24 +60,25 @@ def survey(args, world, ctx=None):
 
 
 def trial(args, world, ctx):
-    """Run a site's test unit with a chosen setup. Omitted factors are absent."""
-    names = world["factors"]
+    """Run a site's test unit with a chosen setup of candidates and
+    conditions. Omitted ones are absent."""
+    names = world["factors"] + world["conditions"]
     s = _index(world["sites"], args.get("site"), "site")
     setup = args.get("setup")
     if not isinstance(setup, dict):
-        raise ValueError('setup must be an object like {"%s": true}; factors: %s'
-                         % (names[0], ", ".join(names)))
+        raise ValueError('setup must be an object like {"%s": true}; '
+                         'candidates and conditions: %s' % (names[0], ", ".join(names)))
     x = [0] * len(names)
     for name, value in setup.items():
-        f = _index(names, name, "factor")
+        f = _index(names, name, "candidate or condition")
         if not isinstance(value, bool):
             raise ValueError(f"setup[{name!r}] must be true or false")
         x[f] = int(value)
     n = args.get("periods")
     if not isinstance(n, int) or isinstance(n, bool) or not MIN_PERIODS <= n <= MAX_PERIODS:
         raise ValueError(f"periods must be a whole number from {MIN_PERIODS} to {MAX_PERIODS}")
-    h = (world["driver"], world["base"], world["eff"], world["reach"])
-    p = model.rate(h, x, s)
+    h = (world["driver"], world["base"], world["eff"], world["gate"])
+    p = model.rate(h, x)
     memo, key = ctx["memo"], json.dumps(["trial", s, x])
     done = memo.get(key, 0)
     memo[key] = done + n

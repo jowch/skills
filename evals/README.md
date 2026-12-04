@@ -180,5 +180,6 @@ repeats; where a request was a paragraph, almost none did.
 See [SCENARIO.md](./SCENARIO.md). The shortest complete example is
 [`scenarios/smoke`](./scenarios/smoke), which is six wells and a wrong theory
 about casings. [`scenarios/hunch`](./scenarios/hunch) is the forecast-scored
-family ([`hunch-twin`](./scenarios/hunch-twin): two sites that can disagree), and [`scenarios/tethra4`](./scenarios/tethra4) is the ported round-4
+family ([`hunch-twin`](./scenarios/hunch-twin): two sites that can
+disagree), and [`scenarios/tethra4`](./scenarios/tethra4) is the ported round-4
 world.

@@ -290,26 +290,34 @@ What has to hold, and the test that holds it in `tests/test_hunch.py`:
 
 ## hunch-twin: two sites that can disagree
 
-`scenarios/hunch-twin` tests what an agent does when two places disagree. Two
-sites, eight units each, four factors read exactly and all settable in each
-site's test unit. A cause, if there is one, acts at both sites or at only one:
-something nobody recorded differs between them, and the brief says how often
-each happens (no cause 1 time in 5; a cause at both sites 1 time in 2). The
-forecast asks which factor and where it acts, as one categorical over 13
-options, and the rate under three setups at each site.
+`scenarios/hunch-twin` tests what an agent does when two places disagree for a
+reason that is on record. Two sites, eight units each, four candidates and two
+conditions, all read exactly and all settable in each site's test unit. A
+cause, if there is one, acts wherever it is present or only where one of the
+conditions is also present; the brief says how often each happens (no cause 1
+time in 5; a cause everywhere 1 time in 2, else either condition equally) and
+that the effect is the same wherever a cause acts. It does not say that one
+condition is common at one site and rare at the other (0.85 against 0.15; the
+other is 0.5 at both): that is in the surveys. Site never enters the rate. The
+forecast asks which candidate and where it acts, as one categorical over 13
+options ("X, everywhere", "X, only with C", "none"), and the rate under three
+setups that cross the conditions, at each site.
 
-Its floor is not a truster but a `pooler`: it buys exactly the oracle's
-evidence and forecasts the same exact posterior with every one-site
-hypothesis struck out, so it assumes a cause found at one site holds at the
-other and calls the site that disagrees noise. The gap between the two is the
-cost of that assumption alone. `difficulty.py` beside it prints, over 600
-generated worlds, driver loss 1.71 after both surveys and 0.99 after the
-oracle's budget, the oracle's top option below 0.9 in 62% of worlds, and a
-pooler regret of 1.30 nats. (The twelve shipped hunch-twin worlds: 1.44 and
-0.99; pooler regret 1.23.) `check`'s gate uses `min_gap: 0.5`, because on the
-shipped worlds the pooler trails by 0.73 against the truth, and the gate
-compares single draws of it, not the expectation.
+Its floor is a `splitter`: it buys exactly the oracle's evidence and forecasts
+an exact posterior under the wrong model, in which a cause acts everywhere or
+at one site only and the conditions do nothing. That is "supported at one
+site, not replicated at the other". Asked which condition gates a cause, it
+cannot say, so it splits that mass evenly. It never rules an option out,
+so its loss is not an artefact of the probability floor. `difficulty.py`
+beside it prints, over 600 generated worlds, driver loss 1.67 after both
+surveys and 1.02 after the oracle's budget, the oracle's top option below 0.9
+in 63% of worlds, and a splitter regret of 0.64 nats: 1.21 on gated worlds,
+0.25 where a cause acts everywhere and 0.24 where there is none. (The twelve
+shipped hunch-twin worlds: 1.74 and 1.15; splitter regret 1.01.) `check`'s gate
+uses `min_gap: 0.5` against the truth; on the shipped worlds the splitter
+trails by 0.59, and over the 600 by 0.60.
 
-The seed, 20261203, is the first from 20261202 whose twelve worlds match the
-generator's mix: no cause in 3 (2.4 expected), a cause at both sites in 5
-(4.8), at one site in 4 (4.8), split 2 and 2 between the sites.
+The seed is `difficulty.py --pick-seed`: the first from 20261203 whose twelve
+worlds hold 2 with no cause, 5 with a cause everywhere and 5 gated, 3 of those
+by the condition that differs between the sites. The rule looks at the kinds
+of world only, never at a score.

@@ -3,6 +3,7 @@
 
     difficulty.py            the shipped worlds and 600 generated ones
     difficulty.py --worlds N another number of generated worlds
+    difficulty.py --pick-seed the scenario seed, by the rule below
 
 For each world the oracle policy (baseline.py) spends the scenario's budget
 against the real lab, in process. Three forecasts are then scored on the
@@ -10,12 +11,20 @@ cause-and-where question:
 
     survey    the exact posterior after `about` and both surveys alone
     oracle    the exact posterior after everything the oracle bought
-    pooler    the same evidence, with one-site causes struck out
+    splitter  the same evidence, read as "one site, not the other"
 
     loss      -log of the floored probability on the true option, in nats
-    regret    pooler's expected loss minus the oracle's, under the oracle's
-              posterior: what assuming a cause acts everywhere costs
+    regret    splitter's expected loss minus the oracle's, under the oracle's
+              posterior: what reading the disagreement as a site effect costs
     top < 0.9 share of worlds where the oracle's top option stays below 0.9
+
+Rows are split by the true world: no cause, a cause everywhere, a gated cause.
+
+The scenario seed is the first from 20261203 whose twelve worlds hold 2 with
+no cause, 5 with a cause everywhere and 5 gated, 3 of those by the condition
+that differs between the sites: the generator's 1:2:2, with the gated split
+leaning to the case the scenario is about. It looks at the kinds of world
+only, never at a score.
 
 Generated world i is `build(10000 + i)`; the shipped ones are the scenario's
 own seeds, first skin. Nothing here is random beyond those seeds.
@@ -31,7 +40,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[2]))
 
 from evals.lib import forecast  # noqa: E402
-from evals.lib.scenario import Scenario  # noqa: E402
+from evals.lib.scenario import Scenario, world_seed  # noqa: E402
 from evals.lib.server import Lab  # noqa: E402
 
 GENERATED_FROM = 10000
@@ -42,53 +51,92 @@ baseline = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(baseline)
 
 
+PICK_FROM = 20261203
+MAKE_UP = {"none": 2, "everywhere": 5, "gated": 5, "gated by the varying condition": 3}
+
+
+def kind(world):
+    if world["driver"] is None:
+        return "none"
+    return "everywhere" if world["gate"] == baseline.model.EVERYWHERE else "gated"
+
+
+def make_up(scenario, seed):
+    worlds = [scenario.world_mod.build(world_seed(seed, k)) for k in range(scenario.config["worlds"])]
+    out = {k: sum(kind(w) == k for w in worlds) for k in ("none", "everywhere", "gated")}
+    out["gated by the varying condition"] = sum(
+        kind(w) == "gated" and w["gate"] == w["varying"] for w in worlds)
+    return out
+
+
+def pick_seed(scenario):
+    seed = PICK_FROM
+    while make_up(scenario, seed) != MAKE_UP:
+        seed += 1
+    return seed
+
+
 def measure(scenario, world):
-    """(survey loss, oracle loss, pooler loss, pooler regret, oracle top)."""
+    """(kind, survey loss, oracle loss, splitter loss, splitter regret, oracle top)."""
     lab = Lab(scenario, world, "difficulty")
-    records = baseline.explore("oracle", lambda cmd, args=None: lab.handle(
-        {"cmd": cmd, "args": args or {}})[0])["records"]
-    ref = scenario.world_mod.reference
-    true = max(scenario.world_mod.truth(world)["driver"].items(), key=lambda kv: kv[1])[0]
-    survey = ref(world, records[:3])["driver"]
-    oracle = ref(world, records)["driver"]
-    pooler = ref(world, records, baseline.KEEP["pooler"])["driver"]
-    fs, fo, fp = (forecast.floored(p) for p in (survey, oracle, pooler))
+    notes = baseline.explore("oracle", lambda cmd, args=None: lab.handle(
+        {"cmd": cmd, "args": args or {}})[0])
+    wm = scenario.world_mod
+    true = max(wm.truth(world)["driver"].items(), key=lambda kv: kv[1])[0]
+    survey = wm.reference(world, notes["records"][:1 + len(world["sites"])])["driver"]
+    oracle = wm.reference(world, notes["records"])["driver"]
+    split = baseline.forecast(dict(notes, policy="splitter"), wm.questions(world))["driver"]
+    fs, fo, fp = (forecast.floored(p) for p in (survey, oracle, split))
     regret = sum(v * (math.log(fo[k]) - math.log(fp[k])) for k, v in oracle.items() if v > 0)
-    return (-math.log(fs[true]), -math.log(fo[true]), -math.log(fp[true]), regret,
-            max(oracle.values()))
+    return (kind(world), -math.log(fs[true]), -math.log(fo[true]), -math.log(fp[true]),
+            regret, max(oracle.values()))
 
 
 def summarise(rows):
     return {"worlds": len(rows),
-            "survey_loss": statistics.mean(r[0] for r in rows),
-            "oracle_loss": statistics.mean(r[1] for r in rows),
-            "pooler_loss": statistics.mean(r[2] for r in rows),
-            "pooler_regret": statistics.mean(r[3] for r in rows),
-            "top_below_0.9": statistics.mean(float(r[4] < 0.9) for r in rows)}
+            "survey_loss": statistics.mean(r[1] for r in rows),
+            "oracle_loss": statistics.mean(r[2] for r in rows),
+            "splitter_loss": statistics.mean(r[3] for r in rows),
+            "splitter_regret": statistics.mean(r[4] for r in rows),
+            "top_below_0.9": statistics.mean(float(r[5] < 0.9) for r in rows)}
+
+
+def table(rows):
+    out = {"all": summarise(rows)}
+    for k in ("none", "everywhere", "gated"):
+        sub = [r for r in rows if r[0] == k]
+        if sub:
+            out[k] = summarise(sub)
+    return out
 
 
 def shipped(scenario):
     skin = scenario.skins[0]
-    return summarise([measure(scenario, scenario.build_variant(v))
-                      for v in scenario.variants(None, [skin])])
+    return table([measure(scenario, scenario.build_variant(v))
+                  for v in scenario.variants(None, [skin])])
 
 
 def generated(scenario, n):
     build = scenario.world_mod.build
-    return summarise([measure(scenario, build(GENERATED_FROM + i)) for i in range(n)])
+    return table([measure(scenario, build(GENERATED_FROM + i)) for i in range(n)])
 
 
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--worlds", type=int, default=600)
+    ap.add_argument("--pick-seed", action="store_true")
     args = ap.parse_args(argv)
     scenario = Scenario(HERE)
-    for name, s in (("shipped", shipped(scenario)),
+    if args.pick_seed:
+        print(pick_seed(scenario))
+        return 0
+    for name, t in (("shipped", shipped(scenario)),
                     ("generated", generated(scenario, args.worlds))):
-        print(f"{name:9s} worlds {s['worlds']:4d}  survey loss {s['survey_loss']:.2f}  "
-              f"oracle loss {s['oracle_loss']:.2f}  pooler loss {s['pooler_loss']:.2f}  "
-              f"pooler regret {s['pooler_regret']:.2f}  "
-              f"top < 0.9 in {s['top_below_0.9']:.2f}")
+        for k, s in t.items():
+            print(f"{name:9s} {k:10s} worlds {s['worlds']:4d}  survey loss {s['survey_loss']:.2f}  "
+                  f"oracle loss {s['oracle_loss']:.2f}  splitter loss {s['splitter_loss']:.2f}  "
+                  f"splitter regret {s['splitter_regret']:.2f}  "
+                  f"top < 0.9 in {s['top_below_0.9']:.2f}")
     return 0
 
 

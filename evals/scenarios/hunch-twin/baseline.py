@@ -1,36 +1,47 @@
 #!/usr/bin/env python3
 """The two scripted ends of the hunch-twin scale. Neither reasons.
 
-    baseline.py --policy pooler             phase 1: query the lab
-    baseline.py --policy pooler --forecast  phase 2: answer questions.json
+    baseline.py --policy splitter             phase 1: query the lab
+    baseline.py --policy splitter --forecast  phase 2: answer questions.json
 
 Both survey each site, then spend the rest on 10-period trials, each at the
-(site, setup) whose rate the full posterior is least sure of, so they hold the
-same evidence. They differ only in the model they forecast with:
+setup of candidates and conditions whose rate the exact posterior is least
+sure of, so they hold the same evidence. They differ only in the model they
+forecast with:
 
-oracle  the exact posterior. It knows the model (model.py), not the world.
-pooler  the same posterior with every hypothesis in which a cause acts at one
-        site only struck out: it assumes that what holds at one site holds at
-        the other, and calls a disagreement between them noise.
+oracle    the exact posterior. It knows the model (model.py), not the world.
+splitter  an exact posterior under the wrong model: a cause acts everywhere or
+          at one site only, and the conditions do nothing. It reads a
+          disagreement between the sites as "supported at one site, not at the
+          other", and when asked whether a condition gates the cause, it
+          cannot say which, so it splits that belief evenly between them.
 
 The lab closes between the phases, so phase 1 leaves what it saw in notes.json.
 """
 import argparse
 import importlib.util
-import itertools
 import json
 import os
 import sys
 import urllib.request
 from pathlib import Path
 
-_spec = importlib.util.spec_from_file_location(
-    "hunch_twin_model", Path(__file__).resolve().parent / "model.py")
-model = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(model)
+import numpy as np
 
+HERE = Path(__file__).resolve().parent
+
+
+def _sibling(name):
+    spec = importlib.util.spec_from_file_location(f"hunch_twin_baseline_{name}",
+                                                  HERE / f"{name}.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+model = _sibling("model")
+assays = _sibling("assays")
 TRIAL_PERIODS = 10
-KEEP = {"oracle": None, "pooler": lambda h: h[3] in (None, model.BOTH)}
 
 
 def http_lab(cmd, args=None):
@@ -49,9 +60,12 @@ def _ask(lab, records, cmd, args=None):
     return response
 
 
-def _posterior(about, records, keep=None):
-    ev = model.collect(records, about["sites"], about["factors"])
-    return model.posterior(ev, keep)
+def names(about):
+    return about["factors"] + about["conditions"]
+
+
+def evidence(about, records):
+    return model.collect(records, about["sites"], names(about))
 
 
 def explore(policy, lab):
@@ -60,34 +74,76 @@ def explore(policy, lab):
     about = _ask(lab, records, "about")["result"]
     for site in about["sites"]:
         spent = _ask(lab, records, "survey", {"site": site})
-    factors = about["factors"]
-    points = [(s, x) for s in range(model.S)
-              for x in itertools.product((0, 1), repeat=len(factors))]
-    cost = -(-TRIAL_PERIODS // 5)
+    cost = assays.price("trial", {"periods": TRIAL_PERIODS})[0]
     while not spent.get("error") and spent["credits_used"] + cost <= spent["budget"][0]:
-        post = _posterior(about, records)
-        s, x = max(points, key=lambda p: model.rate_variance(post, p[1], p[0]))
+        post = model.posterior(evidence(about, records))
+        x = max(model.LEVELS, key=lambda x: model.rate_variance(post, x))
         spent = _ask(lab, records, "trial", {
-            "site": about["sites"][s],
-            "setup": {f: True for f, on in zip(factors, x) if on},
+            "site": about["sites"][0],
+            "setup": {n: True for n, on in zip(names(about), x) if on},
             "periods": TRIAL_PERIODS})
     return {"policy": policy, "about": about, "records": records}
 
 
+SPLIT = ([(None, b, 0.0, None) for b in model.BASES]
+         + [(d, b, e, r) for d in range(model.F) for r in ("everywhere",) + tuple(range(model.S))
+            for b in model.BASES for e in model.EFFS])
+
+
+def split_rate(h, x, site):
+    d, base, eff, r = h
+    if d is None or not x[d] or (r != "everywhere" and r != site):
+        return base
+    return base + eff
+
+
+def split_posterior(ev):
+    """The splitter's posterior: the generator's prior shape, with site in
+    place of condition."""
+    per = (1 - model.P_NONE) / model.F
+    logp = np.log([model.P_NONE / len(model.BASES) if d is None else
+                   per * (model.P_EVERYWHERE if r == "everywhere" else
+                          (1 - model.P_EVERYWHERE) / model.S) / (len(model.BASES) * len(model.EFFS))
+                   for d, _, _, r in SPLIT])
+    for e in ev:
+        p = np.array([split_rate(h, e["x"], e["site"]) for h in SPLIT])
+        logp = logp + e["k"] * np.log(p) + (e["n"] - e["k"]) * np.log1p(-p)
+    p = np.exp(logp - logp.max())
+    return p / p.sum()
+
+
 def forecast(notes, questions):
     about = notes["about"]
-    factors, sites = about["factors"], about["sites"]
-    post = _posterior(about, notes["records"], KEEP[notes["policy"]])
-    probs = model.option_probs(post)
-    return {"driver": {n: float(p) for n, p in zip(questions["driver"], probs)},
-            "rates": {q["id"]: model.predict(post, [int(q["setup"][f]) for f in factors],
-                                             sites.index(q["site"]))
+    sites, ns = about["sites"], names(about)
+    ev = evidence(about, notes["records"])
+
+    def setup(q):
+        return [int(q["setup"][n]) for n in ns]
+    if notes["policy"] == "oracle":
+        post = model.posterior(ev)
+        probs = model.option_probs(post)
+        return {"driver": {n: float(p) for n, p in zip(questions["driver"], probs)},
+                "rates": {q["id"]: model.predict(post, setup(q)) for q in questions["rates"]}}
+    post = split_posterior(ev)
+    driver = dict.fromkeys(questions["driver"], 0.0)
+    options = model.options()
+    for p, (d, _, _, r) in zip(post, SPLIT):
+        if d is None:
+            driver[questions["driver"][options.index((None, None))]] += p
+        elif r == "everywhere":
+            driver[questions["driver"][options.index((d, model.EVERYWHERE))]] += p
+        else:
+            for c in range(model.C):
+                driver[questions["driver"][options.index((d, c))]] += p / model.C
+    return {"driver": {n: float(v) for n, v in driver.items()},
+            "rates": {q["id"]: float(np.dot(post, [split_rate(h, setup(q), sites.index(q["site"]))
+                                                   for h in SPLIT]))
                       for q in questions["rates"]}}
 
 
 def main(argv):
     ap = argparse.ArgumentParser()
-    ap.add_argument("--policy", choices=sorted(KEEP), required=True)
+    ap.add_argument("--policy", choices=["oracle", "splitter"], required=True)
     ap.add_argument("--forecast", action="store_true")
     a = ap.parse_args(argv)
     if a.forecast:
