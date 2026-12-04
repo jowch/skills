@@ -235,7 +235,8 @@ repeats; where a request was a paragraph, almost none did.
 
 ## Writing a scenario
 
-See [SCENARIO.md](./SCENARIO.md). The shortest complete example is
+See [SCENARIO.md](./SCENARIO.md). A run can also be several sessions: an operator
+speaking mid-budget, a handoff, a fresh restart (SCENARIO.md, "Phases"). The shortest complete example is
 [`scenarios/smoke`](./scenarios/smoke), which is six wells and a wrong theory
 about casings. [`scenarios/hunch`](./scenarios/hunch) is the forecast-scored
 family, and [`scenarios/tethra4`](./scenarios/tethra4) is the ported round-4

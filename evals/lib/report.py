@@ -7,7 +7,8 @@ checks. Anything a model judged goes in a third table, clearly labelled, so it
 is never confused with the first two.
 
 A forecast-scored sweep adds its own section: the forecast scores per run,
-their means per arm, and each arm's paired difference from the first arm.
+their means per arm, and each arm's paired difference from the first arm. An
+arm run under several conditions appears once per condition, as arm/condition.
 """
 import math
 
@@ -15,6 +16,12 @@ from .forecast import PRICED, SCORES
 
 PAIRED = ["driver_expected_loss", "driver_regret", "driver_ref_entropy",
           "rate_expected_loss", "rate_regret", "rate_ref_var"]
+
+
+def _arm(r):
+    """An arm under a condition is compared as an arm of its own, so the paired
+    difference between two conditions of one arm is the condition's effect."""
+    return r["arm"] if r.get("condition") is None else f"{r['arm']}/{r['condition']}"
 
 
 def _probe_names(runs):
@@ -40,36 +47,98 @@ def _mean(xs):
     return sum(xs) / len(xs)
 
 
-def paired(runs, arm, base, score):
-    """Mean of (arm - base) on `score`, and its standard error, over worlds.
+def _forecast_score(r, score):
+    return None if "error" in r["forecast"] else r["forecast"].get(score)
+
+
+def per_world(runs, arm, base, score, get=_forecast_score):
+    """{world: mean of (arm - base) on `score`}, and how many variants were
+    dropped.
 
     A difference is taken within a variant (same world, same skin, same noise)
-    where both arms were scored, replicates averaged first. Differences are
-    then averaged within a world before the standard error is taken, because
-    two skins of one world share its data and are not independent: n is worlds.
-    `dropped` counts variants where either arm ran and they could not be
-    compared; if forecasts go missing on the hard worlds, the rest are a
-    selected sample.  -> (mean | None, se | None, n, dropped)"""
+    where both were scored, replicates averaged first. Differences are then
+    averaged within a world, because two skins of one world share its data and
+    are not independent: the unit is the world. `dropped` counts variants where
+    either ran and they could not be compared; if forecasts go missing on the
+    hard worlds, the rest are a selected sample."""
     by, world, ran = {}, {}, set()
     for r in runs:
-        if r["arm"] in (arm, base):
+        if _arm(r) in (arm, base):
             ran.add(r["variant"])
-        if "error" not in r["forecast"]:
-            by.setdefault((r["arm"], r["variant"]), []).append(r["forecast"][score])
+        value = get(r, score)
+        if value is not None:
+            by.setdefault((_arm(r), r["variant"]), []).append(value)
             world[r["variant"]] = r.get("world_seed", r["variant"])
     both = [v for v in ran if (arm, v) in by and (base, v) in by]
-    per_world = {}
+    diffs = {}
     for v in both:
-        per_world.setdefault(world[v], []).append(_mean(by[arm, v]) - _mean(by[base, v]))
-    diffs = [_mean(d) for d in per_world.values()]
-    dropped = len(ran) - len(both)
-    if not diffs:
-        return None, None, 0, dropped
-    mean, n = _mean(diffs), len(diffs)
+        diffs.setdefault(world[v], []).append(_mean(by[arm, v]) - _mean(by[base, v]))
+    return {w: _mean(d) for w, d in diffs.items()}, len(ran) - len(both)
+
+
+def summary(diffs):
+    """Mean and standard error over worlds. -> (mean | None, se | None, n)"""
+    xs = list(diffs.values())
+    if not xs:
+        return None, None, 0
+    mean, n = _mean(xs), len(xs)
     if n < 2:
-        return mean, None, n, dropped
-    sd = math.sqrt(sum((d - mean) ** 2 for d in diffs) / (n - 1))
-    return mean, sd / math.sqrt(n), n, dropped
+        return mean, None, n
+    sd = math.sqrt(sum((d - mean) ** 2 for d in xs) / (n - 1))
+    return mean, sd / math.sqrt(n), n
+
+
+def paired(runs, arm, base, score, get=_forecast_score):
+    """Mean of (arm - base) on `score`, its standard error over worlds, n and
+    dropped (see per_world). -> (mean | None, se | None, n, dropped)"""
+    diffs, dropped = per_world(runs, arm, base, score, get)
+    return (*summary(diffs), dropped)
+
+
+def interaction(runs, arm, base_arm, cond, control, score, get=_forecast_score):
+    """How much more `cond` moves `arm` than it moves `base_arm`: per world,
+    (arm/cond - arm/control) - (base_arm/cond - base_arm/control). Only worlds
+    where all four were scored count. -> (mean | None, se | None, n)"""
+    mine, _ = per_world(runs, f"{arm}/{cond}", f"{arm}/{control}", score, get)
+    theirs, _ = per_world(runs, f"{base_arm}/{cond}", f"{base_arm}/{control}", score, get)
+    return summary({w: mine[w] - theirs[w] for w in mine if w in theirs})
+
+
+def _fmt(mean, se, n):
+    return ("—" if mean is None else
+            f"{mean:+.3f} ± {'?' if se is None else format(se, '.3f')} ({n})")
+
+
+def conditions_section(runs, scores=PAIRED, get=_forecast_score):
+    """Each condition's effect within an arm, paired by world, and how that
+    effect differs from the first arm's. Empty when no run has a condition.
+    A scenario lists its control condition first."""
+    conds, arms = [], []
+    for r in runs:
+        if r.get("condition") is not None:
+            if r["condition"] not in conds:
+                conds.append(r["condition"])
+            if r["arm"] not in arms:
+                arms.append(r["arm"])
+    if len(conds) < 2:
+        return []
+    control = conds[0]
+    lines = [f"### Condition effects (each condition minus {control})", "",
+             "Within one arm, on the same worlds and noise; mean ± standard error "
+             "over worlds (n). The first rows are each arm's own effect; the "
+             f"`vs {arms[0]}` rows are how much more the condition moved that arm "
+             f"than it moved {arms[0]}, world by world.", ""]
+    rows = []
+    for c in conds[1:]:
+        for a in arms:
+            rows.append([f"{a}: {c} - {control}"]
+                        + [_fmt(*paired(runs, f"{a}/{c}", f"{a}/{control}", s, get)[:3])
+                           for s in scores])
+        for a in arms[1:]:
+            rows.append([f"{a} vs {arms[0]}: {c} - {control}"]
+                        + [_fmt(*interaction(runs, a, arms[0], c, control, s, get))
+                           for s in scores])
+    return lines + [table(rows, ["effect"] + list(scores)), ""]
 
 
 def forecast_section(runs):
@@ -96,34 +165,40 @@ def forecast_section(runs):
 
     arms = []
     for r in runs:
-        if r["arm"] not in arms:
-            arms.append(r["arm"])
+        if _arm(r) not in arms:
+            arms.append(_arm(r))
     lines += ["### Mean by arm", ""]
     rows = []
     for a in arms:
-        mine = [r["forecast"] for r in runs if r["arm"] == a]
+        mine = [r["forecast"] for r in runs if _arm(r) == a]
         scored = [f for f in mine if "error" not in f]
         rows.append([a, len(scored), len(mine) - len(scored)]
                     + [f"{_mean([f[s] for f in scored]):.3f}" if scored else "—"
                        for s in scores])
     lines += [table(rows, ["arm", "scored", "missing"] + short), ""]
 
-    if len(arms) > 1:
-        lines += [f"### Paired difference vs {arms[0]}", "",
-                  f"arm minus {arms[0]}, on the same worlds; mean ± standard error "
-                  "over the worlds where both were scored (n). Negative is better. "
-                  "`dropped` is the variants left out because a forecast was "
-                  "missing: if it is not 0, the rest are a selected sample.", ""]
+    def condition(label):
+        return label.partition("/")[2]
+
+    pairs = [(a, next(b for b in arms if condition(b) == condition(a))) for a in arms]
+    pairs = [(a, b) for a, b in pairs if a != b]
+    if pairs:
+        first = pairs[0][1].partition("/")[0]
+        lines += [f"### Paired difference vs {first}", "",
+                  f"arm minus {first}, under the same condition, on the same worlds; "
+                  "mean ± standard error over the worlds where both were scored (n). "
+                  "Negative is better. `dropped` is the variants left out because a "
+                  "forecast was missing: if it is not 0, the rest are a selected "
+                  "sample.", ""]
         rows = []
-        for a in arms[1:]:
+        for a, b in pairs:
             row, dropped = [a], 0
             for s in paired_scores:
-                mean, se, n, dropped = paired(runs, a, arms[0], s)
-                row.append("—" if mean is None else
-                           f"{mean:+.3f} ± {'?' if se is None else format(se, '.3f')} ({n})")
+                mean, se, n, dropped = paired(runs, a, b, s)
+                row.append(_fmt(mean, se, n))
             rows.append(row + [dropped])
         lines += [table(rows, ["arm"] + paired_scores + ["dropped"]), ""]
-    return lines
+    return lines + conditions_section(runs, paired_scores)
 
 
 def render(payload):
