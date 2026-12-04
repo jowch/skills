@@ -40,5 +40,5 @@ npx skills add jowch/skills
 
 ## License
 
-MIT, see [`LICENSE`](LICENSE). The skills are pstack's, used under its MIT
+MIT, see [`LICENSE`](LICENSE). Most skills are adapted from pstack, used under its MIT
 License; [`NOTICE`](NOTICE) lists them.

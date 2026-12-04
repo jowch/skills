@@ -1,6 +1,6 @@
 ---
 name: maintain-verification-skill
-description: "Keep a research project's verification skill accurate after its analyses change: rerun every check, look at every plot, fix what the skill gets wrong, and add analyses the map lacks. Use when the user asks, or after a change to the pipeline. Also /maintain-verification-skill."
+description: "Keep a research project's verification skill accurate after its analyses change: rerun every check, look at every plot, fix what the skill gets wrong, and add analyses the map lacks. Use when the user asks, or after an analysis is added, removed, or renamed, or the way one runs changes. Also /maintain-verification-skill."
 ---
 
 # Maintain a verification skill

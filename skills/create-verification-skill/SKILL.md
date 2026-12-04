@@ -43,7 +43,7 @@ Create `analysis-map/README.md` in the skill directory, plus one file per analys
 
 ## 4. Prove the skill before handing it over
 
-Run it end to end once: the setup check, one mapped analysis, its plots, the check script, and cleanup. Give one known-answer check an input where the answer should change, such as shuffled group labels, and confirm it fails. A check that can't fail proves nothing. Confirm the evidence survived cleanup. A skill that was never run is a draft.
+Run it end to end once: the setup check, one mapped analysis, its plots, the check script, and cleanup. Give one known-answer check an input where the answer should change, such as the same data with the known effect removed, and confirm it fails. A check that can't fail proves nothing. Confirm the evidence survived cleanup. A skill that was never run is a draft.
 
 ## 5. Point at maintenance
 
