@@ -31,7 +31,7 @@ Draft the plan from the repo and the data before running anything that costs rea
   - *Not replicates:* repeated reads of one sample, fit restarts, model variants, and units that behave alike but test a different claim.
   - *Agreement:* what counts as agreeing. Usually the same direction and a similar size, not identical values.
   - *On disagreement:* what to check first: the known differences between the repeats, and whether the readout is well determined.
-- **Acceptance.** What makes a fit or a figure acceptable, beyond a summary statistic? For a fit, usually the fit plotted against the data and its residuals, checked against the noise.
+- **Acceptance.** What makes a fit or a figure acceptable, beyond a summary statistic? For a fit, usually the fit plotted against the data and its residuals, checked against the noise: a good total statistic can hide a systematic miss where the decision depends on it. When screening many fits, the statistic can rank them; plot the ones you keep.
 - **Regenerate and isolate.** What command rebuilds each output from source data, and can it run on a scratch copy without overwriting committed outputs? Prefer the project's own runner (`make`, `run_pipeline.sh`, a notebook runner). If there is none, write one first.
 
 Write the plan in `verify/README.md`, and the replicate unit as one line in `verify/replication.tsv`, which `research-log` reads to count replicates:
@@ -40,7 +40,7 @@ Write the plan in `verify/README.md`, and the replicate unit as one line in `ver
 replicate_unit	donor
 ```
 
-**When a user is present,** show them the plan and ask for approval before you build any check. Discuss it and revise it until they approve. Their corrections are cheaper now than after the checks exist.
+**When a user is present,** show them the plan and ask for approval before you build any check. Discuss it and revise it until they approve. When a correction conflicts with what the repo or the data show, say so with that evidence before you revise. Their corrections are cheaper now than after the checks exist.
 
 **When no user is present,** proceed under the plan. Log each choice a user would normally confirm (the decision, the budget, the replicate unit, the acceptance rule) as a `decision` row in `research-log`, with a `why` that says no user was present. A later reader can then find and revisit those choices.
 
@@ -52,7 +52,7 @@ If the pipeline does not run as it stands, fix it or report exactly what breaks 
 
 ```
 verify/
-  README.md          the plan: decision, budget, outputs, references, noise, replication, acceptance, known gaps
+  README.md          the plan: decision, budget and stop point, outputs, references, noise, replication, acceptance, regenerate and isolate, known gaps
   replication.tsv    replicate_unit  <unit>
   inputs.tsv         input   sha256  note
   outputs.tsv        output  produced_by  reference  check
@@ -125,7 +125,6 @@ When a check fires, first confirm that it still rejects its fixture and reads th
 Each entry is a check to run, with its reason and its exception. None of them is a ban.
 
 - **Closing on "supported in one run, not replicated".** When independent runs disagree, check the known differences between them and whether the readout is well determined, then revise the analysis to explain the disagreement before reporting it as a result. Reason: runs are repeated to find what holds across them, so a disagreement usually means the analysis is missing something. Exception: when the evidence shows the runs really differ, that heterogeneity is the finding; report it as one.
-- **A fit judged by its summary statistic alone.** Before accepting a fit, plot it against the data and look at the residuals. Reason: a good total statistic can hide a systematic miss in the region the decision depends on. Exception: when screening many fits, the statistic can rank them; plot the ones you keep.
 
 ## 5. Hand over
 

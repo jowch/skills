@@ -25,7 +25,7 @@ Edit only `verify/`: its README, `inputs.tsv`, `outputs.tsv`, `inspections.tsv`,
 
 0. **Find the suite.** Look for a `verify/` directory with an output map. If there are several, ask which. If there is none, stop and point to `verification-strategy`.
 
-1. **Index hygiene.** Read `verify/README.md` and the TSVs. Fix missing, extra, duplicate or dead rows: an output that no longer exists, a shipped output the map never listed, a check file that was deleted.
+1. **Index hygiene.** Read `verify/README.md` and the map's three TSVs (`inputs.tsv`, `outputs.tsv`, `inspections.tsv`). Fix missing, extra, duplicate or dead rows: an output that no longer exists, a shipped output the map never listed, a check file that was deleted.
 
 2. **Doctor.** Run the suite's doctor. An input that changed without its outputs being rebuilt is the first finding, and everything downstream of it stays unverified until those outputs are rebuilt.
 
