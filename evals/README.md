@@ -63,6 +63,28 @@ on the director's pick and 0.51 for 0.8, and evidence shrinks all three. Twelve
 worlds resolve about 0.1 nats, so a null there does not show that being told
 is worth nothing.
 
+[`scenarios/refit`](./scenarios/refit) is forecast-scored outside the hunch
+family, and it charges for evidence. The brief asks for a fit of one sensor
+head's offset curve and says that each credit spent adds a price, in nats, to
+the final score. It does not say what the fit is for. The questionnaire asks
+one thing: which of four shapes the curve has (a line, a bow, an S-bend, or
+both). Each shape is linear-Gaussian with known noise, so the posterior over
+shapes is exact. Once the shape has settled, every further reading still
+tightens the fitted coefficients, so a run that chases the fit pays for
+evidence the score cannot see. The score to compare arms on is `priced`: the
+driver expected loss plus the price times the credits spent.
+
+`runeval check` holds refit to a gate that can fail. Scripted stoppers buy the
+same batches of readings and differ only in when they stop: at a fixed
+fraction of the budget, or when the next batch is expected to lower the shape
+entropy by less than it costs. On 300 generated worlds
+(`python3 evals/scenarios/refit/stopping.py`) the stopper scores 0.633 and
+spends 20.2 credits on average, and the best fixed fraction (half the budget)
+scores 0.698. The stopper's lead over it is 0.065 ± 0.008, a standard
+deviation of about 0.14 between worlds, so twelve worlds resolve only about
+±0.04. The gate fails if the best fixed fraction is either end of the budget,
+or if the stopper does not beat every fraction by two standard errors.
+
 Regret is measured against an observer who knows the family's constants, which
 no agent does, so zero is not attainable: read it as a difference between
 arms, not as an absolute.

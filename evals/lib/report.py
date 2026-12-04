@@ -11,7 +11,7 @@ their means per arm, and each arm's paired difference from the first arm.
 """
 import math
 
-from .forecast import SCORES
+from .forecast import PRICED, SCORES
 
 PAIRED = ["driver_expected_loss", "driver_regret", "driver_ref_entropy",
           "rate_expected_loss", "rate_regret", "rate_ref_var"]
@@ -73,21 +73,25 @@ def paired(runs, arm, base, score):
 
 
 def forecast_section(runs):
+    scores = [s for s in PRICED + SCORES if any(s in r["forecast"] for r in runs)]
+    paired_scores = [s for s in PRICED + PAIRED if s in scores]
     short = [s.replace("driver_", "d ").replace("rate_", "r ").replace("_", " ")
-             for s in SCORES]
+             for s in scores]
     lines = ["## Forecasts", "",
              "d = driver (nats), r = rates (squared error). Lower is better. "
              "`expected loss` = `regret` + what the evidence left open "
              "(`ref entropy`, `ref var`), all computed under the reference "
              "posterior for the evidence the run itself gathered. `loss`, "
              "`ref loss` and `prior loss` score the forecast, that reference and "
-             "the prior against the one true world: same means, more noise.", ""]
+             "the prior against the one true world: same means, more noise.",
+             "`priced`, where a scenario charges for evidence, is d expected loss "
+             "plus its price per credit times the credits spent.", ""]
     rows = []
     for r in runs:
         f = r["forecast"]
         rows.append([r["run_id"], r["variant"], r["metrics"]["credits_used"]]
-                    + (["no forecast"] + ["—"] * (len(SCORES) - 1) if "error" in f
-                       else [f"{f[s]:.3f}" for s in SCORES]))
+                    + (["no forecast"] + ["—"] * (len(scores) - 1) if "error" in f
+                       else [f"{f[s]:.3f}" for s in scores]))
     lines += [table(rows, ["run", "variant", "credits"] + short), ""]
 
     arms = []
@@ -101,7 +105,7 @@ def forecast_section(runs):
         scored = [f for f in mine if "error" not in f]
         rows.append([a, len(scored), len(mine) - len(scored)]
                     + [f"{_mean([f[s] for f in scored]):.3f}" if scored else "—"
-                       for s in SCORES])
+                       for s in scores])
     lines += [table(rows, ["arm", "scored", "missing"] + short), ""]
 
     if len(arms) > 1:
@@ -113,12 +117,12 @@ def forecast_section(runs):
         rows = []
         for a in arms[1:]:
             row, dropped = [a], 0
-            for s in PAIRED:
+            for s in paired_scores:
                 mean, se, n, dropped = paired(runs, a, arms[0], s)
                 row.append("—" if mean is None else
                            f"{mean:+.3f} ± {'?' if se is None else format(se, '.3f')} ({n})")
             rows.append(row + [dropped])
-        lines += [table(rows, ["arm"] + PAIRED + ["dropped"]), ""]
+        lines += [table(rows, ["arm"] + paired_scores + ["dropped"]), ""]
     return lines
 
 
