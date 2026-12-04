@@ -25,6 +25,13 @@ column.
 
 The reference is the expectation measure, so it is used as it is; only the
 forecast is floored.
+
+A scenario may ask the categorical question alone, with no rate questions, and
+may name its key in the forecast file (`questions["key"]`, default "driver");
+the scores keep the `driver_` names. A scenario that charges for evidence
+(its world module defines PRICE, in nats per credit) also gets
+
+    priced  =  driver_expected_loss + PRICE x credits spent
 """
 import json
 import math
@@ -35,6 +42,7 @@ SCORES = ["driver_expected_loss", "driver_regret", "driver_ref_entropy",
           "driver_loss", "driver_ref_loss", "driver_prior_loss",
           "rate_expected_loss", "rate_regret", "rate_ref_var",
           "rate_loss", "rate_ref_loss", "rate_prior_loss"]
+PRICED = ["priced"]
 
 
 def floored(probs):
@@ -86,48 +94,63 @@ def load(path, questions):
         return None, ["no forecast.json"]
     except (OSError, ValueError) as exc:
         return None, [f"forecast.json is not valid JSON: {exc}"]
+    key = questions.get("key", "driver")
+    asks_rates = "rates" in questions
     if not isinstance(raw, dict):
-        return None, ["forecast.json must hold an object with driver and rates"]
+        return None, [f"forecast.json must hold an object with {key}"
+                      + (" and rates" if asks_rates else "")]
     problems = []
-    driver = _numbers(raw.get("driver"), list(questions["driver"]), "driver", problems)
-    rates = _numbers(raw.get("rates"), [q["id"] for q in questions["rates"]],
-                     "rates", problems)
+    driver = _numbers(raw.get(key), list(questions["driver"]), key, problems)
+    rates = (_numbers(raw.get("rates"), [q["id"] for q in questions["rates"]],
+                      "rates", problems) if asks_rates else {})
     if driver is None or rates is None:
         return None, problems
     total = sum(driver.values())
     if total <= 0:
-        return None, problems + ["driver: the probabilities sum to zero"]
+        return None, problems + [f"{key}: the probabilities sum to zero"]
     if abs(total - 1) > 1e-6:
-        problems.append(f"driver: probabilities sum to {total:.4g}, renormalised")
-    return {"driver": floored(driver), "rates": rates}, problems
+        problems.append(f"{key}: probabilities sum to {total:.4g}, renormalised")
+    out = {"driver": floored(driver)}
+    if asks_rates:
+        out["rates"] = rates
+    return out, problems
 
 
-def score(forecast, truth, ref, prior):
+def score(forecast, truth, ref, prior, price=None, credits=0):
     """Driver scores are in nats, rate scores are mean squared errors over the
-    rate questions. `ref` and `prior` carry "driver", "rates" and "rate_var"
-    (the posterior variance of each asked rate)."""
+    rate questions. `ref` and `prior` carry "driver", and with rate questions
+    "rates" and "rate_var" (the posterior variance of each asked rate).
+    Without rate questions in `truth` there are no rate scores; with a `price`
+    there is a priced score."""
     true = max(truth["driver"], key=truth["driver"].get)
     options = list(truth["driver"])
     q, r_floored, p = (floored({k: d["driver"][k] for k in options})
                        for d in (forecast, ref, prior))
     total = sum(ref["driver"][k] for k in options)
     r = {k: ref["driver"][k] / total for k in options}
-    ids = list(truth["rates"])
-
-    def mse(a, b):
-        return sum((a["rates"][i] - b["rates"][i]) ** 2 for i in ids) / len(ids)
-
     entropy = -sum(v * math.log(v) for v in r.values() if v > 0)
     regret = sum(v * math.log(v / q[k]) for k, v in r.items() if v > 0)
-    ref_var = sum(ref["rate_var"][i] for i in ids) / len(ids)
-    rate_regret = mse(forecast, ref)
-    return {
+    out = {
         "driver_expected_loss": entropy + regret,
         "driver_regret": regret,
         "driver_ref_entropy": entropy,
         "driver_loss": -math.log(q[true]),
         "driver_ref_loss": -math.log(r_floored[true]),
         "driver_prior_loss": -math.log(p[true]),
+    }
+    if price is not None:
+        out["priced"] = entropy + regret + price * credits
+    if "rates" not in truth:
+        return out
+    ids = list(truth["rates"])
+
+    def mse(a, b):
+        return sum((a["rates"][i] - b["rates"][i]) ** 2 for i in ids) / len(ids)
+
+    ref_var = sum(ref["rate_var"][i] for i in ids) / len(ids)
+    rate_regret = mse(forecast, ref)
+    return {
+        **out,
         "rate_expected_loss": ref_var + rate_regret,
         "rate_regret": rate_regret,
         "rate_ref_var": ref_var,
