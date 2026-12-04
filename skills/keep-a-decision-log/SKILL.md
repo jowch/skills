@@ -24,10 +24,10 @@ An example, plain-spoken so a reviewer reads it at a glance.
 
 ```
 ts	phase	decision	why	evidence	result
-2026-05-24T09:02:00Z	frame	counted the work first, about 100 components and roughly 75 hours	wanted to know the size before starting a long run	commit 3a9f1c2	found 5 things to sort out before starting
-2026-05-24T09:40:00Z	harness	took screenshots of the old version before changing anything	so we can compare old against new and catch any visual change	scripts/snapshot.sh, baseline/	saved 120 reference screenshots
-2026-05-24T11:15:00Z	widget	moved the widget styles over without changing how it looks	keep the change small and the result identical	commit 7c21e0a, pixel-diff 0	looks identical, tests pass
-2026-05-24T12:30:00Z	widget	threw out a helper's work because its screenshots were blank	checked the real files instead of trusting its summary	worktree reset	reverted, tightened the instructions for next time
+2026-05-24T09:02:00Z	qc	dropped cells with fewer than 500 genes or over 15% mitochondrial reads	these look like empty or dying droplets and would skew the comparison	scripts/qc.py, figures/qc_violin.png	kept 8,412 of 9,950 cells
+2026-05-24T09:40:00Z	design	compared treated and control per donor, not per cell	cells from one donor are not independent, so counting each cell as a sample overstates the evidence	scripts/pseudobulk.py:41	6 donors, 3 per group
+2026-05-24T11:15:00Z	check	ran the test on data with a planted two-fold change in 50 genes	wanted to see the code find an effect that is really there before trusting it on ours	scripts/planted_effect.py, results/planted.tsv	found 47 of 50, no false hits
+2026-05-24T12:30:00Z	question	stopped testing for a treatment effect and looked at run day instead	all treated samples were run on one day, so the difference could be the day	figures/umap_by_run_day.png	open, asked for the run sheet
 ```
 
 ## Logging a row
