@@ -17,7 +17,7 @@ Write so a tired colleague understands on the first read.
 
 - Mix sentence lengths. Split the sentence that carries two thoughts. Keep the long sentence that carries one.
 - Have a view in explanation. Keep reference dry.
-- Be specific. Not "batch effects can cause issues" but "the second sequencing run lowered every library size by 30%".
+- Be specific. Not "batch effects can cause issues" but "the second sequencing run lowers every library size by 30%".
 
 ## Pick the mode first (Diátaxis)
 
