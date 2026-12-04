@@ -1,31 +1,20 @@
 # skills
 
-Claude Code skills for scientific research.
+Claude Code skills, copied verbatim from Lauren Tan's
+[pstack](https://github.com/cursor/plugins/tree/main/pstack) as a baseline.
+Each runs only when called by its slash command.
 
 | Skill | What it does |
 |---|---|
-| [`verification-strategy`](skills/verification-strategy/SKILL.md) | Plan how a project's results will be verified, with or without a user, and commit the checks as runnable code. |
-| [`maintain-verification-strategy`](skills/maintain-verification-strategy/SKILL.md) | Keep those checks passing for the right reason as the analysis changes. |
-| [`research-log`](skills/research-log/SKILL.md) | Log every claim with its prediction, evidence and runs, and every decision with what would change it, in one append-only file. |
+| [`create-verification-skill`](skills/create-verification-skill/SKILL.md) | Generate a project-local skill that proves the project's behavior the way a user would. |
+| [`maintain-verification-skill`](skills/maintain-verification-skill/SKILL.md) | Keep that verification skill and its feature map accurate. |
+| [`show-me-your-work`](skills/show-me-your-work/SKILL.md) | Keep a reviewable TSV trail of decisions for long or unattended work. |
 | [`correct`](skills/correct/SKILL.md) | Turn a repeated correction into a check instead of more documentation. |
-| [`technical-writing`](skills/technical-writing/SKILL.md) | Write reports, methods, legends and docs that report numbers and claims checkably. |
-| [`unslop`](skills/unslop/SKILL.md) | Cut AI tells from prose, with a lint for the mechanical rules. |
-| [`teach`](skills/teach/SKILL.md) | Explain an analysis, method or result plainly, showing methods on simulated data. |
-
-## evals
-
-[`evals/`](evals/README.md) is a harness for testing whether these skills
-change what an agent concludes. An agent gets a confident brief that is right
-one time in three, a budget and a noisy hidden world. When it stops, it
-forecasts outcomes it has not seen, and the forecast is scored against the
-truth and against the exact posterior for the evidence that run gathered. No
-real-agent sweep has been run yet; what is tested so far is the harness and its
-two scripted baselines ([`evals/SCENARIO.md`](evals/SCENARIO.md)).
-
-```bash
-python3 evals/runeval.py check evals/scenarios/hunch
-python3 evals/runeval.py run   evals/scenarios/hunch --arms truster,oracle --worlds 3
-```
+| [`technical-writing`](skills/technical-writing/SKILL.md) | Layered writing standard: Diátaxis, Google style, STE, Global English. |
+| [`unslop`](skills/unslop/SKILL.md) | Cut AI tells from writing. |
+| [`teach`](skills/teach/SKILL.md) | Explain a body of work plainly, using `how` and `why`. |
+| [`how`](skills/how/SKILL.md) | Explain how a subsystem works. |
+| [`why`](skills/why/SKILL.md) | Explain why something is the way it is, with citations. |
 
 ## Install
 
@@ -46,39 +35,9 @@ Or with the `skills` CLI:
 
 ```bash
 npx skills add jowch/skills
-# or a single skill
-npx skills add jowch/skills --skill verification-strategy
 ```
-
-## Tests
-
-```bash
-python3 -m unittest discover -s tests -v
-```
-
-Requires Pillow, PyYAML and NumPy. Vector-figure tests also need
-`poppler-utils` and ImageMagick or librsvg, and skip without them. The
-plugin-manifest test also runs `claude plugin validate` when the `claude` CLI
-is installed.
-
-## Comments
-
-Code comments are banned unless they are essential, following pstack's
-`comment-sicko` agent. CI runs `python3 tools/check_comments.py` over every
-tracked `.py`, YAML and `.gitignore` file and fails on any `#` comment except
-tool directives (shebang, `noqa`, `type: ignore`, `pragma: no cover`, `fmt:`
-and the like, each matched to its full grammar) and comments that start with
-`why:`. A bare string used as a statement counts as a comment. A `why:` comment is for a
-constraint the code cannot express, usually one imposed by an outside tool;
-anything surprising in our own code is fixed by renaming or extracting instead.
-
-The script cannot judge whether a `why:` comment is essential; review does.
-It does not check docstrings, Markdown, shell or TOML files, or shell inside
-YAML block scalars such as a workflow's `run: |` steps.
 
 ## License
 
-MIT, see [`LICENSE`](LICENSE). Most skills derive from Lauren Tan's
-[pstack](https://github.com/cursor/plugins/tree/main/pstack), used under its MIT
-License; [`NOTICE`](NOTICE) lists which. Design rationale and evidence are in
-[`docs/EVIDENCE.md`](docs/EVIDENCE.md).
+MIT, see [`LICENSE`](LICENSE). The skills are pstack's, used under its MIT
+License; [`NOTICE`](NOTICE) lists them.
