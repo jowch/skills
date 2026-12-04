@@ -328,6 +328,8 @@ def run_one(scenario, arm, run_id, out_dir, skills_root=None, world=None, env=No
         "network_flags": network_flags(log_dir / f"{run_id}.agent.log"),
         "condition": condition, "phases": phases,
     }
+    if hasattr(scenario.world_mod, "process"):
+        result["process"] = scenario.world_mod.process(world, lab.records)
     if scenario.forecast:
         v = variant or {}
         result.update(variant=v.get("id"), world_seed=v.get("seed", scenario.seed),
