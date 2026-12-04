@@ -1,5 +1,6 @@
 {
   "name": "research-skills",
+  "version": "0.1.0",
   "description": "Claude Code skills for scientific research. Every skill under skills/ is included.",
   "author": {
     "name": "Jonathan Chen"
