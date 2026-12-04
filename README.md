@@ -4,7 +4,7 @@ Claude Code skills for scientific research.
 
 | Skill | What it does |
 |---|---|
-| [`verification-strategy`](skills/verification-strategy/SKILL.md) | Plan how a project's results will be verified, with or without a user, and commit the checks as runnable code. |
+| [`verification-strategy`](skills/verification-strategy/SKILL.md) | Check results before they are reported: a known-answer test, what would change the conclusion, results against the data, replicates; a committed `verify/` suite for results that are handed on. |
 | [`maintain-verification-strategy`](skills/maintain-verification-strategy/SKILL.md) | Keep those checks passing for the right reason as the analysis changes. |
 | [`research-log`](skills/research-log/SKILL.md) | Log every claim with its prediction, evidence and runs, and every decision with what would change it, in one append-only file. |
 | [`correct`](skills/correct/SKILL.md) | Turn a repeated correction into a check instead of more documentation. |
