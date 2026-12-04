@@ -74,7 +74,7 @@ arms:
               --permission-mode acceptEdits
               --allowed-tools Bash Read Write Edit Glob Grep"]
   - name: with-skills
-    skills: [verification-strategy, claim-ledger]
+    skills: [verification-strategy, research-log]
     command: [bash, -lc, "claude -p \"$(cat README.md)
 
               Skills are installed in .claude/skills; use them.\"
