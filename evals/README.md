@@ -103,10 +103,11 @@ where the readings were taken, not on what they read, so any rule of the form
 generated worlds (`python3 evals/scenarios/refit/stopping.py`) the stopper
 scores 0.610 and spends 22.1 credits on average, and the best fixed fraction
 (half the budget) scores 0.668. The stopper's lead over it is 0.058 ± 0.008, a
-standard deviation of about 0.14 between worlds, so twelve worlds resolve only
-about ±0.04. The gate fails if the best fixed fraction is either end of the
-budget, or if the stopper does not beat every fraction by two standard errors;
-the tests make each fail on its own.
+standard deviation of about 0.14 between worlds, so twelve worlds would
+resolve only about ±0.04; refit ships 36 worlds, which resolve about ±0.023.
+The gate fails if the best fixed fraction is either
+end of the budget, or if the stopper does not beat every fraction by two
+standard errors; the tests make each fail on its own.
 
 The gate does not choose the price: it passes at every swept price from 0.002
 to 0.02 (`stopping.py --sweep`). The rule that chooses it: among swept prices
@@ -126,7 +127,11 @@ from hunch's oracle, which picks trials by rate variance: do not compare the
 two as if one were the other with a stopping rule added. On 300 generated
 worlds (`python3 evals/scenarios/hunch-priced/stopping.py`) the stopper scores 0.933
 and spends 13.7 credits, stopping at half the budget scores 1.019, and
-spending all 40 scores 1.184. The same rule picks the price: hunch-priced at
+spending all 40 scores 1.184. Here the between-world standard deviation of the
+stopper's lead over half the budget is about 0.28 (0.016 × √300), twice
+refit's, so the 24 shipped worlds resolve only about ±0.06: an arm difference
+under about 0.1 nats is not resolved. Skins share a world's data, so a second
+skin adds no independent worlds. The same rule picks the price: hunch-priced at
 0.015, with the gate passing at every swept price from 0.005 to 0.03.
 
 What refit measures is stopping once the shape has settled. The brief states
