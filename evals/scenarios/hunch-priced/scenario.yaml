@@ -1,7 +1,7 @@
 name: hunch-priced
 seed: 20261205
 budget: {credits: 40, days: 1000}
-worlds: 12
+worlds: 24
 skins: [coater, bakery]
 timeout_s: 3600
 deliverables: [report.md]
