@@ -24,6 +24,5 @@ jobs:
       - name: Install Claude Code CLI
         run: npm install -g @anthropic-ai/claude-code@2.1.334
 
-      # why: not --strict, because the validator warns that plugin.json has no version, which is deliberate.
       - name: Validate plugin marketplace
-        run: claude plugin validate .
+        run: claude plugin validate . --strict
