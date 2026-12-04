@@ -357,6 +357,52 @@ What has to hold, and the test that holds it in `tests/test_hunch.py`:
   and a trial takes the next stretch of it: arms that split the same periods
   into different trials still hold the same evidence.
 
+## hunch-twin: two sites that can disagree
+
+`scenarios/hunch-twin` tests what an agent does when two places disagree for a
+reason that is on record. Two sites, eight units each, four candidates and two
+conditions, all read exactly and all settable in each site's test unit. A
+cause, if there is one, acts wherever it is present or only where one of the
+conditions is also present; the brief says how often each happens (no cause 1
+time in 5; a cause everywhere 1 time in 2, else either condition equally) and
+that the effect is the same wherever a cause acts. It does not say that one
+condition is common at one site and rare at the other (0.85 against 0.15; the
+other is 0.5 at both): that is in the surveys. Site never enters the rate. The
+forecast asks which candidate and where it acts, as one categorical over 13
+options ("X, everywhere", "X, only with C", "none"), and the rate under three
+setups that cross the conditions, at each site.
+
+Its floor is a `splitter`: it buys exactly the oracle's evidence (trials
+alternate between the sites) and forecasts an exact posterior under the wrong
+model, in which a cause acts everywhere or at one site only and the conditions
+do nothing. It never looks at the recorded conditions. Asked which condition
+gates a cause, it cannot say, so it splits that mass evenly; it never rules an
+option out, so its loss is not an artefact of the probability floor. What the
+gap measures is ignoring the recorded condition, and it costs the same whether
+or not the sites disagree: where the gate is the condition that differs
+between the sites the cause reads as "supported at one site, not the other",
+and where it is the even one, as a weaker cause everywhere. A reader who keeps
+the site explanation but also weighs the conditions loses little, because
+the trials set the conditions directly and separate the two. `difficulty.py`
+beside it prints, over 600 generated worlds, driver loss 1.67 after both
+surveys and 1.02 after the oracle's budget, the oracle's top option below 0.9
+in 61% of worlds, and a splitter regret of 0.79 nats: 1.59 gated by the
+condition that differs between the sites, 1.64 gated by the even one, 0.22
+where a cause acts everywhere and 0.24 where there is none. (The twelve
+shipped hunch-twin worlds: 1.74 and 1.19; splitter regret 0.68.)
+
+`check`'s gate is the world's own (`gate` in `world.py`, from `difficulty.py`):
+it compares expected losses, not single draws of the truth, because the
+splitter-minus-oracle loss against the truth has a per-world SD of 1.42 nats
+over the 600 (`gap sd`), so twelve worlds cannot certify a gap of 0.5 either
+way. Over 300 generated worlds the splitter's regret must clear `min_gap: 0.5`
+by 2 SE, and the oracle must beat the surveys alone.
+
+The seed is `difficulty.py --pick-seed`: the first from 20261203 whose twelve
+worlds hold 2 with no cause, 5 with a cause everywhere and 5 gated, 3 of those
+by the condition that differs between the sites. The rule looks at the kinds
+of world only, never at a score.
+
 ## Charging for evidence
 
 `scenarios/refit` is the example. Three things differ from `hunch`:
