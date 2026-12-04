@@ -1,6 +1,6 @@
 ---
 name: technical-writing
-description: "Layered technical-writing standard for structure, sentence order, and word choice. Use when writing or reviewing docs, readmes, written reports, methods, PR descriptions, or commit messages."
+description: "Layered technical-writing standard: Diátaxis and Mensh & Kording structure, Gopen & Swan sentence order, Google developer style sentences, STE instruction rules, Global English syntax. Use when writing or reviewing docs, readmes, written reports, methods, PR descriptions, or commit messages."
 ---
 
 # Technical writing
