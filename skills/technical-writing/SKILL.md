@@ -38,7 +38,7 @@ A results section reports what was measured and the claim it supports. Interpret
 - Give the effect, its uncertainty, and n together: "2.1-fold higher (95% CI 1.6 to 2.8, n = 6 donors)".
 - Say what n counts: cells, wells, animals, donors. Cells from one donor are not independent replicates.
 - Name the test whenever you write a p-value. Give the correction when there are many tests.
-- Match the claim verb to the evidence. "Causes" and "is required for" need an intervention with controls. An observational result "is associated with". Call a result seen once unreplicated. The `claim-ledger` skill enforces this for claims it holds.
+- Match the claim verb to the evidence. "Causes" and "is required for" need an intervention with controls. An observational result "is associated with". Call a result seen once unreplicated. The `research-log` skill enforces this for claims it holds.
 - A figure legend lets the figure stand alone: what each mark and color is, what the error bars are, n, and the test.
 
 ## Write sentences to the reader (Google developer style)
