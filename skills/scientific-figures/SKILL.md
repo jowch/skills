@@ -31,5 +31,5 @@ A figure shows the data behind one message. The words go in the caption.
 ## Look at it
 
 - Make the figure at the size it will be shown. Follow the target journal's specs. When there is none, use Nature's: sans-serif text at 5 to 7 pt, lines at 0.25 to 1 pt, and 89 mm or 183 mm wide.
-- Keep lines and markers light enough that the data stands out, and give each group the same color, marker, and order in every panel.
+- Draw axes, ticks, and reference lines thinner and lighter than the data, and make data lines and markers no heavier than they need to be to read. Give each group the same color, marker, and order in every panel.
 - Open and look at every figure you make. Check for colliding or overlapping text and marks, misaligned panels and axes, large empty areas, and text too small to read. Check that the main result is clear at a glance and that nothing on the figure belongs in the caption.
