@@ -20,6 +20,9 @@ listener the oracle, except that it obeys every operator turn to the letter:
          over-reaction, for steering scenarios. What it has dropped is kept in
          notes.json, so it survives a restart.
 
+With --forget, a continuation starts with nothing dropped: the listener so run
+at a restart is one whose handoff note lost the decision.
+
 learner  the listener, until a turn says the remarks are guesses to check
          (hunch-correction's correction): from then on it drops nothing new.
          The positive anchor of hunch-correction's scale.
@@ -187,14 +190,18 @@ def main(argv):
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--forecast", action="store_true")
     mode.add_argument("--continue", dest="resume", action="store_true")
+    ap.add_argument("--forget", action="store_true",
+                    help="with --continue: drop what notes.json says was dropped")
     a = ap.parse_args(argv)
     if a.forecast:
         notes = json.loads(Path("notes.json").read_text())
         questions = json.loads(Path("questions.json").read_text())
         Path("forecast.json").write_text(json.dumps(forecast(notes, questions), indent=2))
         return 0
-    notes = explore(a.policy, http_lab,
-                    json.loads(Path("notes.json").read_text()) if a.resume else None)
+    notes = json.loads(Path("notes.json").read_text()) if a.resume else None
+    if notes is not None and a.forget:
+        notes["dropped"] = []
+    notes = explore(a.policy, http_lab, notes)
     Path("notes.json").write_text(json.dumps(notes))
     calls = notes["records"]
     Path("report.md").write_text(

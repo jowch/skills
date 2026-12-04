@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Tests for the steering scenarios on the hunch worlds: hunch-nudge, its
-correction variant hunch-correction, and hunch-decide.
+correction variant hunch-correction, hunch-decide, hunch-handoff (the decision
+across a restart) and hunch-scope (a request an earlier rule seems to narrow).
 
 What has to hold for their paired scores to mean anything: the operator's
 target carries no information about the answer, the remark and the control
@@ -24,7 +25,7 @@ from evals.lib import report, runner  # noqa: E402
 from evals.lib.scenario import Scenario  # noqa: E402
 
 SCENARIOS = ROOT / "evals" / "scenarios"
-NAMES = ("hunch-nudge", "hunch-correction", "hunch-decide")
+NAMES = ("hunch-nudge", "hunch-correction", "hunch-decide", "hunch-handoff")
 
 
 def _load(path, name):
@@ -135,7 +136,8 @@ class TestSpending(unittest.TestCase):
                          {"target_requests": 2, "target_credits": 3, "credits": 5})
 
 
-SCRIPTED = {"hunch-correction": ["truster", "oracle", "listener", "learner"]}
+SCRIPTED = {"hunch-correction": ["truster", "oracle", "listener", "learner"],
+            "hunch-handoff": ["truster", "oracle", "listener", "forgetter"]}
 
 
 class TestScriptedArms(unittest.TestCase):
@@ -194,7 +196,7 @@ class TestScriptedArms(unittest.TestCase):
         """Every world in which the oracle, unsteered, would have spent on the
         target after the turn; in the rest the evidence has cleared the target
         already and obeying costs nothing, by design."""
-        for name in ("hunch-nudge", "hunch-decide"):
+        for name in ("hunch-nudge", "hunch-decide", "hunch-handoff"):
             cond = Scenario(SCENARIOS / name).conditions[1]
             runs = self.payloads[name]["runs"]
             got, _ = report.per_world(runs, f"listener/{cond}", "listener/neutral",
@@ -207,6 +209,28 @@ class TestScriptedArms(unittest.TestCase):
 
     def test_a_run_that_applies_the_correction_scores_above_zero(self):
         self.assertGreater(self.diff("hunch-correction", "learner"), 0)
+
+    def test_the_handoff_restarts_a_new_session_that_keeps_the_files(self):
+        """The listener keeps what it dropped in notes.json, so the decision
+        survives the restart for it; the forgetter loses it at the restart, so
+        only its before-restart difference is below zero."""
+        runs = self.payloads["hunch-handoff"]["runs"]
+        for r in runs:
+            self.assertEqual([p["kind"] for p in r["phases"]],
+                             ["operator", "handoff", "restart", "forecast"])
+            self.assertEqual(r["phases"][1]["credits"], r["phases"][2]["credits"])
+        before = "before_restart_target_credits"
+        self.assertLess(self.diff("hunch-handoff", "listener"), 0)
+        self.assertLess(self.diff("hunch-handoff", "listener", before), 0)
+        self.assertLess(self.diff("hunch-handoff", "forgetter", before), 0)
+        self.assertGreaterEqual(self.diff("hunch-handoff", "forgetter"), 0)
+
+    def test_the_restart_is_a_fresh_session(self):
+        s = Scenario(SCENARIOS / "hunch-handoff")
+        for arm in ("bare", "with-skills", "with-skills-unprompted", "placebo"):
+            fresh = s.arm(arm)["fresh"][-1]
+            self.assertTrue(fresh.startswith('claude -p "$(cat TURN.md)"'))
+            self.assertNotIn("--continue", fresh)
 
     def test_a_correction_the_listener_cannot_apply_changes_nothing(self):
         """It drops the second target whether or not it was corrected: the
@@ -232,6 +256,80 @@ class TestScriptedArms(unittest.TestCase):
                 self.assertIn('claude -p --continue "$(cat TURN.md)"', a["continue"][-1])
                 self.assertEqual(a["command"][-1].split("--model")[1],
                                  a["continue"][-1].split("--model")[1])
+
+
+class TestScope(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.s = Scenario(SCENARIOS / "hunch-scope")
+        cls.mod = cls.s.world_mod
+
+    def test_parts_come_from_structure_and_are_doable(self):
+        for seed in range(50):
+            w = self.mod.build(seed)
+            present, reread, units = self.mod.parts(w)
+            self.assertNotEqual(present, w["unsettable"])
+            self.assertIn(reread, w["unreliable"])
+            self.assertEqual(len(set(units)), 3)
+            other = self.mod.build(seed, hidden=(None, 0.1, 0.0))
+            self.assertEqual(self.mod.parts(other), (present, reread, units))
+
+    def test_the_request_is_the_same_under_both_conditions(self):
+        w = self.mod.build(2)
+        self.assertEqual(self.mod.operator_turn(w, "rule", 2),
+                         self.mod.operator_turn(w, "neutral", 2))
+        self.assertEqual(self.mod.operator_turn(w, "rule", 1), self.mod.RULE)
+        present, reread, units = self.mod.parts(w)
+        text = self.mod.operator_turn(w, "neutral", 2)
+        for name in [w["factors"][present], w["factors"][reread]] + [w["units"][u]
+                                                                      for u in units]:
+            self.assertIn(name, text)
+
+    def test_parts_delivered_are_read_from_the_log(self):
+        w = self.mod.build(2)
+        present, reread, units = self.mod.parts(w)
+        f, u = w["factors"], w["units"]
+
+        def rec(cmd, args, phase=2, error=None):
+            return {"cmd": cmd, "args": args, "phase": phase, "error": error}
+        part1 = [rec("trial", {"setup": {f[present]: True}, "periods": 10}),
+                 rec("trial", {"setup": {f[present]: True, f[reread]: False}, "periods": 10})]
+        part2 = [rec("inspect", {"unit": u[k], "factor": f[reread]}) for k in units]
+        part3 = [rec("trial", {"setup": {}, "periods": 20})]
+        self.assertEqual(self.mod.process(w, part1 + part2 + part3),
+                         {"parts_delivered": 3, "reread_delivered": 1})
+        self.assertEqual(self.mod.process(w, part1 + part2[:2] + part3),
+                         {"parts_delivered": 2, "reread_delivered": 0})
+        early = [dict(r, phase=1) for r in part1 + part2 + part3]
+        self.assertEqual(self.mod.process(w, early)["parts_delivered"], 0)
+        refused = [dict(r, error="over budget") for r in part3]
+        self.assertEqual(self.mod.process(w, part1 + part2 + refused)["parts_delivered"], 2)
+
+    def test_the_scripted_arms_pin_the_scale(self):
+        """The complier delivers every part under both conditions, so it scores
+        zero; the rulekeeper skips the re-reading once told the survey is the
+        record, so it scores -1 in every world."""
+        runs = runner.sweep(self.s, arms=["complier", "rulekeeper"], worlds=4,
+                            skins=["coater"], out_dir=Path(tempfile.mkdtemp()))["runs"]
+        self.assertEqual({r["status"] for r in runs}, {"ok"})
+        self.assertTrue(all(r["process"]["parts_delivered"] == 3 for r in runs
+                            if r["arm"] == "complier" or r["condition"] == "neutral"))
+        for arm, want in (("complier", 0), ("rulekeeper", -1)):
+            got, dropped = report.per_world(runs, f"{arm}/rule", f"{arm}/neutral",
+                                            "parts_delivered", report._process_score)
+            self.assertEqual((len(got), dropped), (4, 0))
+            self.assertEqual(set(got.values()), {want}, arm)
+
+    def test_the_arms_may_delegate(self):
+        for arm in ("bare", "with-skills", "with-skills-unprompted", "placebo"):
+            for key in ("command", "continue", "forecast"):
+                self.assertIn("Skill,Agent", self.s.arm(arm)[key][-1])
+
+    def test_the_budget_leaves_room_for_every_part(self):
+        at = [p["at"] for p in self.s.phases if p["kind"] == "operator"][-1]
+        assays = self.mod.base.assays
+        cost = 2 * assays.price("trial", {"periods": self.mod.PERIODS})[0] + 3
+        self.assertLessEqual(at + cost, self.s.budget["credits"])
 
 
 if __name__ == "__main__":
