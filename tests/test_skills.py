@@ -179,6 +179,19 @@ class TestResearchLog(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertIn("replicate unit: donor", r.stdout)
 
+    def test_unit_above_the_git_toplevel_is_not_used(self):
+        outer = Path(tempfile.mkdtemp())
+        (outer / "verify").mkdir()
+        (outer / "verify" / "replication.tsv").write_text("replicate_unit\tdonor\n")
+        repo = outer / "project"
+        repo.mkdir()
+        subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        p = repo / "research-log.tsv"
+        p.write_text(HEADER + "\n" + "\t".join(row()) + "\n")
+        r = run([LOG, "check", p])
+        self.assertNotEqual(r.returncode, 0, r.stdout)
+        self.assertIn("no replicate unit is declared", r.stdout)
+
     def test_causal_claim_without_rivals_fails(self):
         r = run([LOG, "check", self.ledger([row(rivals="-")])])
         self.assertNotEqual(r.returncode, 0)

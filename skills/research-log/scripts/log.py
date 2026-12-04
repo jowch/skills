@@ -143,9 +143,22 @@ def evidence_ok(token, base):
     return bool(re.fullmatch(r"[A-Za-z][A-Za-z0-9._-]*\d[A-Za-z0-9._-]*", token))
 
 
+def search_dirs(log_path):
+    """The log's directory and its parents, stopping at the git toplevel if there is one."""
+    start = log_path.resolve().parent
+    top = None
+    if shutil.which("git"):
+        r = subprocess.run(["git", "-C", str(start), "rev-parse", "--show-toplevel"],
+                           capture_output=True, text=True)
+        if r.returncode == 0 and r.stdout.strip():
+            top = Path(r.stdout.strip()).resolve()
+    dirs = [start, *start.parents]
+    return dirs[:dirs.index(top) + 1] if top in dirs else dirs
+
+
 def replicate_unit(log_path):
     """The declared replicate unit and the file it came from, or (None, None)."""
-    for d in [log_path.resolve().parent, *log_path.resolve().parents]:
+    for d in search_dirs(log_path):
         decl = d / REPLICATION
         if not decl.is_file():
             continue

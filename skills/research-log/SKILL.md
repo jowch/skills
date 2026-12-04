@@ -1,6 +1,6 @@
 ---
 name: research-log
-description: Keep an append-only, script-validated log of a research project's claims and the decisions behind them. Each claim carries its prediction, evidence, run ids and falsifier; each decision carries why it was made and the result that would change it. Use when writing a report, abstract, paper section or results summary, when asserting a conclusion from an analysis, when choosing the next experiment, fit or refinement, when deciding whether a finding is confirmatory or exploratory, or when the data suggests a new hypothesis that needs its own test.
+description: Keep an append-only, script-validated log of a research project's claims and the decisions behind them. Each claim carries its prediction, evidence, run ids and what would overturn it; each decision carries why it was made and the result that would change it. Use when writing a report, abstract, paper section or results summary, when asserting a conclusion from an analysis, when choosing the next experiment, fit or refinement, when deciding whether a finding is confirmatory or exploratory, or when the data suggests a new hypothesis that needs its own test.
 ---
 
 # Research log
@@ -93,7 +93,7 @@ So a claim stays `exploratory` while its only support is the data that suggested
 
 ## Pitfalls
 
-- **A step no result could change.** Before running a refinement, a variant or another fit, read its decision row's `would_change`. If no possible outcome of the step would change the claim or decision it serves, check that the step is worth its cost before you run it. Reason: refinements with no stated stake are how a project patches and reacts for weeks without converging. Exception: a control, or a setup step that a later test needs, is worth running even though its own outcome changes nothing.
+- **A step no result could change.** Before running a refinement, a variant or another fit, read its decision row's `would_change`. If no possible outcome of the step would change the claim or decision it serves, check that it is worth its cost before you run it. A control has a `would_change` too: if it fails, the test it guards cannot be read. Reason: refinements with no stated stake are how a project patches and reacts for weeks without converging.
 
 ## Writing the report
 
