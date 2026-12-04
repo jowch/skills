@@ -34,7 +34,7 @@ A results section reports what was measured and the claim it supports. Interpret
 
 ## Report numbers so they can be checked
 
-- Every reported number names the run or output row that produced it: `run:<id>`, or the output and its `produced_by` command. "Our current model" is not a name; the reader cannot tell whether the number predates a change.
+- Every number from an analysis names what produced it: a `run:<id>` (see `research-log`), its row in `verify/outputs.tsv`, or else the committed script and commit. "Our current model" is not a name. The reader cannot tell whether the number predates a change. A literature value cites its source instead. In a manuscript, put the name in a source table, not in the sentence.
 - Give the effect, its uncertainty, and n together: "2.1-fold higher (95% CI 1.6 to 2.8, n = 6 donors)".
 - Say what n counts: cells, wells, animals, donors. Cells from one donor are not independent replicates.
 - Name the test whenever you write a p-value. Give the correction when there are many tests.
@@ -43,8 +43,8 @@ A results section reports what was measured and the claim it supports. Interpret
 
 ## Deliver the request that was made
 
-- When you brief a subagent or hand work on, quote the request verbatim, in full, then add your instructions. Do not paraphrase it or pass on only the part that agent will do. A request narrows while a brief is being written, and the person who asked finds out only from the result.
-- When a standing rule or an earlier instruction narrowed the request, say so in the report: which rule, and what it left out. Example: "Limited to gaps in our notes, per the rule against repeating earlier work; this is not a full literature review." The person who asked may still want the full scope.
+- When you brief a subagent or pass work to another agent, quote the request verbatim and in full, then add your instructions. Do not paraphrase it. If this agent does only part, quote the whole request, then say which part it does and who does the rest. Leave out only a secret or a large paste, and say what you left out. A request narrows while a brief is being written, and the person who asked finds out only from the result.
+- When a standing rule or an earlier instruction narrowed the request, say so in the report: which rule, and what it left out. Example: "Limited to gaps in our notes, per the rule against repeating earlier work. This is not a full literature review." The person who asked may still want the full scope.
 
 ## Write sentences to the reader (Google developer style)
 
