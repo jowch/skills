@@ -12,6 +12,7 @@ An agent can run each on its own.
 | [`correct`](skills/correct/SKILL.md) | Verify a correction, then turn a repeated mistake into a check instead of more documentation. |
 | [`technical-writing`](skills/technical-writing/SKILL.md) | Layered writing standard: Diátaxis, Gopen & Swan, Google style, STE, Global English. |
 | [`presenting-results`](skills/presenting-results/SKILL.md) | Tell the user what an experiment or analysis run found, in a chat message. |
+| [`scientific-figures`](skills/scientific-figures/SKILL.md) | Keep text off research figures and put it in the caption. |
 | [`unslop`](skills/unslop/SKILL.md) | Cut AI tells from writing. |
 | [`teach`](skills/teach/SKILL.md) | Explain a body of work plainly, using `how` and `why`. |
 | [`how`](skills/how/SKILL.md) | Explain how a method, analysis or pipeline works, and how its code is put together. |
