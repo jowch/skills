@@ -145,7 +145,9 @@ class TestGate(unittest.TestCase):
         text = "\n".join(lines)
         self.assertFalse(ok)
         self.assertNotIn("the best fixed fraction is", text)
-        self.assertIn("FAIL\tthe stopper does not beat fraction 0.25, fraction 0.5", text)
+        beaten = next(l for l in lines if l.startswith("FAIL\tthe stopper does not beat"))
+        for name in ("fraction 0.25", "fraction 0.5,", "fraction 0.75"):
+            self.assertIn(name, beaten)
 
     def test_the_shipped_price_is_the_one_the_rule_picks(self):
         swept = stopping.sweep(self.scenario)
@@ -190,10 +192,15 @@ class TestThroughTheHarness(unittest.TestCase):
                                        + world_mod.PRICE * r["metrics"]["credits_used"])
 
     def test_the_runners_stopper_is_stopping_pys(self):
+        """Same credits and the same priced score: the gate's expected loss
+        and the runner's are computed by different code."""
         for v in self.scenario.variants(2, ["coater"]):
             points = stopping.trajectory(self.scenario, self.scenario.build_variant(v))
-            want = stopping.from_trajectory(points, 40, "stopper")[1]
-            self.assertEqual(self.runs[f"stopper-{v['id']}-1"]["metrics"]["credits_used"], want)
+            loss, credits = stopping.from_trajectory(points, 40, "stopper")
+            r = self.runs[f"stopper-{v['id']}-1"]
+            self.assertEqual(r["metrics"]["credits_used"], credits)
+            self.assertAlmostEqual(r["forecast"]["priced"], loss + world_mod.PRICE * credits,
+                                   places=9)
 
     def test_check_runs_the_stopping_gate(self):
         r = subprocess.run([sys.executable, str(ROOT / "evals" / "runeval.py"), "check",

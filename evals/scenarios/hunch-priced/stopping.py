@@ -78,11 +78,13 @@ _TRAJECTORIES = {}
 
 def _runner(scenario, worlds):
     """A world's trajectory is computed once per process: the lab is
-    deterministic, so the gate, the sweep and the shipped table share it."""
+    deterministic, so the gate, the sweep and the shipped table share it. The
+    key is the world's digest, which ignores the skin; a skin changes names
+    only."""
     budget = scenario.budget["credits"]
 
     def run(world, policy, at, threshold):
-        key = (world["seed"], world["skin"], budget)
+        key = (scenario.world_mod.digest(world), budget)
         if key not in _TRAJECTORIES:
             _TRAJECTORIES[key] = trajectory(scenario, world)
         return from_trajectory(_TRAJECTORIES[key], budget, policy, at, threshold)

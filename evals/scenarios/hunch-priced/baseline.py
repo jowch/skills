@@ -106,11 +106,12 @@ def explore(policy, lab, at=1.0, threshold=None, observe=None):
             break
         spent = hunch._ask(lab, records, "trial", {
             "setup": {f: True for f, on in zip(factors, x) if on}, "periods": TRIAL_PERIODS})
-    return {"policy": "oracle", "about": about, "records": records}
+    return {"policy": policy, "about": about, "records": records}
 
 
 def forecast(notes, questions):
-    return hunch.forecast(notes, questions)
+    """The exact posterior, as hunch's oracle forecasts it."""
+    return hunch._oracle_forecast(notes, questions)
 
 
 def main(argv):

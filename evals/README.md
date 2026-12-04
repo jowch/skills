@@ -102,8 +102,10 @@ there pairs with the run on the same world in `hunch`. The brief adds one
 section: what each credit adds to the score of the cause question. Its
 stoppers survey, then run 10-period trials where the next one is expected to
 lower the driver entropy most, computed exactly over its possible outcomes,
-and differ only in when they stop. On 300 generated worlds
-(`python3 evals/scenarios/hunch-priced/stopping.py`) the stopper scores 0.933
+and differ only in when they stop. That makes the stopper a different policy
+from hunch's oracle, which picks trials by rate variance: do not compare the
+two as if one were the other with a stopping rule added. On 300 generated
+worlds (`python3 evals/scenarios/hunch-priced/stopping.py`) the stopper scores 0.933
 and spends 13.7 credits, stopping at half the budget scores 1.019, and
 spending all 40 scores 1.184. The same rule picks the price: hunch-priced at
 0.015, with the gate passing at every swept price from 0.005 to 0.03.
