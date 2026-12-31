@@ -11,23 +11,18 @@ marketplace.
 
 ## Install
 
-Add the marketplace once:
-
-```
-/plugin marketplace add jowch/skills
-```
-
-Then, from a project's directory, install the plugins that project needs. Run these
-in a shell:
+From a project's directory, add the marketplace and the plugins that project needs. Run
+these in a shell:
 
 ```bash
+claude plugin marketplace add jowch/skills --scope project
 claude plugin install general-skills@jowch-skills --scope project
 claude plugin install research-skills@jowch-skills --scope project
 claude plugin install review-skills@jowch-skills --scope project
 ```
 
-`--scope project` records the plugin in the project's `.claude/settings.json`. Leave
-it out to have the plugin in every project.
+`--scope project` records both in the project's `.claude/settings.json`. Leave it out
+to have the plugins in every project.
 
 With the `skills` CLI, name the skills you want:
 
@@ -41,6 +36,8 @@ npx skills add jowch/skills --skill unslop
   Install `general-skills` to keep them.
 - `review-skills` used to live in [jowch/review-skills](https://github.com/jowch/review-skills).
   Uninstall `review-skills@review-skills` and install `review-skills@jowch-skills`.
+  If a project's instructions link to the old `coordinate-pr-review` file, use the link
+  under [Setup](#setup).
 
 ## general-skills
 
