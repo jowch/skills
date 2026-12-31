@@ -45,9 +45,10 @@ A written report, such as a markdown file on the results of an experiment or ana
 
 - In docs, talk to the reader as "you", in the present tense. In reports, write what was done and found in the past tense, and established facts in the present tense.
 - Say who does what. Passive is fine only when the actor is unknown or beside the point.
-- Write instructions as commands. Put the condition before the instruction and the common case first.
+- Write instructions as commands. Put the condition or warning before the instruction, and the common case first.
 - No buzzwords, no figurative language, no "please", and never "simply", "easy", or "quickly" in a procedure.
-- Don't pre-announce, and don't start consecutive sentences with the same phrase.
+- In docs, describe how the thing works, not how it changed or will change. Cut "new", "now", "currently", and "no longer". Release notes, PR descriptions, and commit messages are the exception.
+- Don't start consecutive sentences with the same phrase.
 - Link with words that say where the link goes.
 - Headings carry the point, in sentence case. One h1 per page, no skipped levels.
 - Numbered lists for sequences, bullets for everything else. Introduce a list with a complete sentence. Keep items parallel.
@@ -57,10 +58,8 @@ A written report, such as a markdown file on the results of an experiment or ana
 
 - One instruction per sentence. One thought per sentence everywhere else.
 - Split instructions longer than about 20 words and other sentences longer than about 25.
-- Put the warning or condition before the step it guards.
 - Keep "the" and "a".
 - Give each word one meaning, and pick one word per action.
-- Write procedures as direct commands, never as narration and never in the passive.
 - Avoid "-ing" words where you can.
 
 ## Leave no sentence open to two readings (Global English)
