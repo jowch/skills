@@ -1,0 +1,17 @@
+{
+  "name": "review-skills",
+  "version": "2.4.0",
+  "description": "Paired PR-review loop: review-pr (reviewer), request-pr-review (author) and coordinate-pr-review (coordinator). The author and reviewer run in separate sessions and converge through the PR.",
+  "author": {
+    "name": "Jonathan Chen"
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/jowch/skills",
+  "repository": "https://github.com/jowch/skills",
+  "keywords": [
+    "code-review",
+    "pull-request",
+    "github",
+    "workflow"
+  ]
+}

@@ -19,7 +19,7 @@ Scope each rule to what the evidence shows, not to the words of the remark. "Don
 
 ## Find the mistake classes
 
-First, read recent commits, reverts, review comments, superseded rows in the decision log (`decisions.tsv`, see **keep-a-decision-log**), `CLAUDE.md`, and comments that explain workarounds. Group the mistakes into classes. A class counts once it has happened twice.
+First, read recent commits, reverts, review comments, superseded rows in the decision log (`decisions.tsv`), `CLAUDE.md`, and comments that explain workarounds. Group the mistakes into classes. A class counts once it has happened twice.
 
 ## Fix each class at the highest level that works
 

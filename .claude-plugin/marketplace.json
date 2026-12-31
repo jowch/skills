@@ -3,12 +3,22 @@
   "owner": {
     "name": "Jonathan Chen"
   },
-  "description": "Claude Code skills for scientific research.",
+  "description": "Claude Code skills for pull-request review, scientific research and general work.",
   "plugins": [
     {
+      "name": "review-skills",
+      "source": "./plugins/review-skills",
+      "description": "Paired PR-review loop: review-pr (reviewer), request-pr-review (author) and coordinate-pr-review (coordinator). The author and reviewer run in separate sessions and converge through the PR."
+    },
+    {
       "name": "research-skills",
-      "source": "./",
-      "description": "Claude Code skills for scientific research. Every skill under skills/ is included."
+      "source": "./plugins/research-skills",
+      "description": "Skills for scientific research: verify analyses, log decisions, report results and make figures."
+    },
+    {
+      "name": "general-skills",
+      "source": "./plugins/general-skills",
+      "description": "Skills for any project: explain how and why things work, write clearly, and turn repeated mistakes into checks."
     }
   ]
 }

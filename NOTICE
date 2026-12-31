@@ -7,24 +7,29 @@ installed one directory at a time and the notice has to travel with the files it
 covers. The full license text is reproduced at the end of this file.
 
 Every skill below comes from pstack at upstream commit `aa9d1df`.
-`skills/keep-a-decision-log` is adapted from pstack's `show-me-your-work`, and
+`keep-a-decision-log` is adapted from pstack's `show-me-your-work`, and
 the rest are adapted from the pstack skills of the same name.
 
-- `skills/correct`
-- `skills/create-verification-skill`
-- `skills/how`
-- `skills/keep-a-decision-log`
-- `skills/maintain-verification-skill`
-- `skills/technical-writing`
-- `skills/teach`
-- `skills/unslop`
-- `skills/why`
+- `plugins/general-skills/skills/correct`
+- `plugins/research-skills/skills/create-verification-skill`
+- `plugins/general-skills/skills/how`
+- `plugins/research-skills/skills/keep-a-decision-log`
+- `plugins/research-skills/skills/maintain-verification-skill`
+- `plugins/general-skills/skills/technical-writing`
+- `plugins/general-skills/skills/teach`
+- `plugins/general-skills/skills/unslop`
+- `plugins/general-skills/skills/why`
+
+`plugins/review-skills/skills/request-pr-review/reference/feedback-triage.md` is a
+verbatim copy of the `receiving-code-review` skill from
+[superpowers](https://github.com/obra/superpowers), Copyright (c) 2025 Jesse
+Vincent, used under the MIT License. The file carries the license text.
 
 Everything else in this repository is MIT licensed by its own author — see
 [`LICENSE`](./LICENSE). This file does not relicense anything; it records what
 came from where.
 
-## Upstream license
+## pstack license
 
 MIT License
 
