@@ -1,0 +1,15 @@
+{
+  "name": "general-skills",
+  "version": "0.1.0",
+  "description": "Skills for any project: explain how and why things work, write clearly, and turn repeated mistakes into checks.",
+  "author": {
+    "name": "Jonathan Chen"
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/jowch/skills",
+  "repository": "https://github.com/jowch/skills",
+  "keywords": [
+    "writing",
+    "explanation"
+  ]
+}

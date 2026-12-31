@@ -1,7 +1,7 @@
 {
   "name": "research-skills",
-  "version": "0.1.0",
-  "description": "Claude Code skills for scientific research. Every skill under skills/ is included.",
+  "version": "0.2.0",
+  "description": "Skills for scientific research: verify analyses, log decisions, report results and make figures.",
   "author": {
     "name": "Jonathan Chen"
   },
