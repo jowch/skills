@@ -10,7 +10,7 @@ Show the user proof that the work is correct. Proof is something they can look a
 If the project has its own verification skill, usually `verify-<project>`, follow it too.
 
 1. **Say what you would see** if the work is correct, and what you would see if it is wrong.
-2. **Run the real thing.** Run the code that produced the result, or use the app the way a person would and click through the feature. Don't rewrite the code to check it.
+2. **Run the real thing.** Run the code that produced the result, or use the app the way a person would and click through the feature. Don't rewrite the code to check it, and don't write into raw data or committed results.
 3. **Collect the proof.**
    - For an analysis, make the plots. Compare the result with something the code didn't produce, such as simulated data with a planted effect, a count taken from the raw files, or a published value.
    - For an app, take screenshots. Record a video when the behavior is a sequence.

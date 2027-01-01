@@ -1,6 +1,6 @@
 ---
 name: create-verification-skill
-description: "Write or update a project's own verification skill: how to run its analyses or features, and what each should show if it is correct. Use when the user asks to set up verification for a project, or when the project changed and its verification skill no longer matches. Also /create-verification-skill."
+description: "Write or update a project's own verification skill: how to run its analyses or features, and what each should show if it is correct. Use when the user asks to set up verification for a project, or after an analysis or feature is added, removed, or changed. Also /create-verification-skill."
 ---
 
 # Create a verification skill
@@ -29,4 +29,4 @@ Follow the finished skill once, and open what it tells the agent to look at. Con
 
 When you update the skill, run everything in it, and add results or features that the project now depends on.
 
-If the two disagree, find out which one is wrong. If the skill is out of date, fix the skill and run that part again. If the project is wrong, tell the user and leave the project's code alone. Never loosen a check to make it pass.
+If the skill and the project disagree, find out which one is wrong. If the skill is out of date, fix the skill and run that part again. If the project is wrong, tell the user and leave the project's code alone. Never loosen a check to make it pass.

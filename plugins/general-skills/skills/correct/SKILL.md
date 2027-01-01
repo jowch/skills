@@ -5,7 +5,7 @@ description: "Find the mistakes agents keep repeating in this project and make e
 
 # Correct
 
-Fix the mistake, then change the project so that the next agent can't repeat it. Assume that the next agent sees only the files it opened and copies the nearest example. A change that looks right from one file should be right for the whole project.
+Fix the mistake. If it has happened before, change the project so that the next agent can't repeat it. Assume that the next agent sees only the files it opened and copies the nearest example. A change that looks right from one file should be right for the whole project.
 
 ## Check the correction first
 
