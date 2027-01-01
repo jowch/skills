@@ -5,4 +5,9 @@ description: "Use for 'why does X work this way', 'why we picked Y', design rati
 
 # Why
 
-Answer from the record, not the code: read the commits and PR discussions that introduced the target and each later change, the decision log (`decisions.tsv`) where one exists, and other sources if the trail is thin. Cite what the authors wrote, mark your own inferences as inferences, and say what the record does not answer.
+Answer from the record, not from the code.
+
+- Read the commits and PR discussions that introduced the target and each later change.
+- Read the decision log, usually `decisions.tsv`, if there is one. Look at other sources if these say too little.
+- Cite what the authors wrote. Mark your own inferences as inferences.
+- Say what the record does not answer.

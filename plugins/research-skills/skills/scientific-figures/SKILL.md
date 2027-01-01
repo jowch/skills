@@ -10,7 +10,7 @@ A figure shows the data behind one message. The words go in the caption.
 ## Keep text off the figure (Nature, Science)
 
 - Put the title in the first line of the caption, not on the figure.
-- Put in the caption what each panel shows, what the symbols, colors, and error bars mean, the n, and the statistical test. A caption is also easier to correct than a figure.
+- Put in the caption what each panel shows, what the symbols, colors, and error bars mean, the n, and the statistical test.
 - Don't add notes, footers, descriptions, or text boxes to the figure.
 - Mark significance with a solid bracket and asterisks, and define them in the caption. Don't write test names or p-values on the figure.
 - Keep a key on the figure only when the plot can't be read without it, and keep it small.
