@@ -5,6 +5,12 @@ comes first. Changes before `research-skills` 0.1.0 are not listed.
 
 ## general-skills
 
+### 0.3.0 (2027-01-01)
+
+- Added writing guidance for Claude Opus 5: answer first, no account of the work, no
+  commentary. A hook loads it when a session starts on Opus 5 or switches to it, so
+  there is nothing to invoke. Other models are told to ignore it, or never see it.
+
 ### 0.2.0 (2026-12-31)
 
 - Added `show-proof`. Before an agent reports that work is correct, it shows you

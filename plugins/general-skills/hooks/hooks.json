@@ -1,0 +1,26 @@
+{
+  "description": "Gives Claude Opus 5 extra writing guidance. Other models get nothing.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/session-start.sh\""
+          }
+        ]
+      }
+    ],
+    "PostModelSwitch": [
+      {
+        "matcher": "claude-opus-5",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cat \"${CLAUDE_PLUGIN_ROOT}/hooks/opus-5-writing.md\""
+          }
+        ]
+      }
+    ]
+  }
+}
