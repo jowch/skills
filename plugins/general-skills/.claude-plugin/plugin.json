@@ -1,7 +1,7 @@
 {
   "name": "general-skills",
-  "version": "0.1.1",
-  "description": "Skills for any project: explain how and why things work, write clearly, and turn repeated mistakes into checks.",
+  "version": "0.2.0",
+  "description": "Skills for any project: explain how and why things work, show proof that work is correct, write clearly, and turn repeated mistakes into checks.",
   "author": {
     "name": "Jonathan Chen"
   },

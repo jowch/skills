@@ -34,6 +34,8 @@ npx skills add jowch/skills --skill unslop
 
 - `research-skills` 0.1.0 also held the skills that are now in `general-skills`.
   Install `general-skills` to keep them.
+- `research-skills` 0.3.0 removes `maintain-verification-skill`.
+  `create-verification-skill` now also updates an existing verification skill.
 - `review-skills` used to live in [jowch/review-skills](https://github.com/jowch/review-skills).
   Uninstall `review-skills@review-skills` and install `review-skills@jowch-skills`.
   If a project's instructions link to the old `coordinate-pr-review` file, use the link
@@ -48,14 +50,14 @@ npx skills add jowch/skills --skill unslop
 | [`teach`](plugins/general-skills/skills/teach/SKILL.md) | Explain a body of work plainly, using `how` and `why`. |
 | [`technical-writing`](plugins/general-skills/skills/technical-writing/SKILL.md) | Layered writing standard: Diátaxis, Gopen & Swan, Google style, STE, Global English. |
 | [`unslop`](plugins/general-skills/skills/unslop/SKILL.md) | Cut AI tells from writing. |
+| [`show-proof`](plugins/general-skills/skills/show-proof/SKILL.md) | Prove that a result or feature is correct with plots, screenshots, video or output the user can look at. |
 | [`correct`](plugins/general-skills/skills/correct/SKILL.md) | Verify a correction, then turn a repeated mistake into a check instead of more documentation. |
 
 ## research-skills
 
 | Skill | What it does |
 |---|---|
-| [`create-verification-skill`](plugins/research-skills/skills/create-verification-skill/SKILL.md) | Generate a project-local skill that checks a research project's analyses: how to run each one, what its plots should show, and known-answer checks. |
-| [`maintain-verification-skill`](plugins/research-skills/skills/maintain-verification-skill/SKILL.md) | Keep that verification skill accurate after the analyses change. |
+| [`create-verification-skill`](plugins/research-skills/skills/create-verification-skill/SKILL.md) | Write or update a project's own verification skill: how to run its analyses or features, and what each should show if it is correct. |
 | [`keep-a-decision-log`](plugins/research-skills/skills/keep-a-decision-log/SKILL.md) | Keep a `decisions.tsv` of the decisions made during a research task. Adapted from pstack's `show-me-your-work`. |
 | [`presenting-results`](plugins/research-skills/skills/presenting-results/SKILL.md) | Tell the user what an experiment or analysis run found, in a chat message. |
 | [`scientific-figures`](plugins/research-skills/skills/scientific-figures/SKILL.md) | Keep text off research figures and put it in the caption. |

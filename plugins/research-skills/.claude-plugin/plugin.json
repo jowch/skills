@@ -1,6 +1,6 @@
 {
   "name": "research-skills",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Skills for scientific research: verify analyses, log decisions, report results and make figures.",
   "author": {
     "name": "Jonathan Chen"

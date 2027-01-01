@@ -1,6 +1,6 @@
 ---
 name: presenting-results
-description: "Use when a message reports the results of an experiment or analysis run. Use technical-writing for a written report."
+description: "Use when a message reports the results of an experiment or analysis run."
 ---
 
 # Presenting results

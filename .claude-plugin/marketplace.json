@@ -18,7 +18,7 @@
     {
       "name": "general-skills",
       "source": "./plugins/general-skills",
-      "description": "Skills for any project: explain how and why things work, write clearly, and turn repeated mistakes into checks."
+      "description": "Skills for any project: explain how and why things work, show proof that work is correct, write clearly, and turn repeated mistakes into checks."
     }
   ]
 }
