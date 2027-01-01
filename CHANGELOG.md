@@ -9,8 +9,7 @@ comes first. Changes before `research-skills` 0.1.0 are not listed.
 
 - Added `show-proof`. Before an agent reports that work is correct, it shows you
   evidence you can look at, such as plots, screenshots, video, or real output.
-- Shortened `correct`, `how`, `teach`, and `why`. They do the same jobs with fewer
-  fixed steps.
+- Shortened `correct`, `how`, and `teach`. They do the same jobs with fewer fixed steps.
 - `correct` no longer keeps a table of rules in `CLAUDE.md`.
 
 ### 0.1.1 (2026-12-31)
@@ -85,13 +84,15 @@ Versions before 2.4.0 were published from
 
 - The author and reviewer must both use 2.x. A 1.x session can't read the signals of a
   2.x session.
+- The author opens the PR as a draft. Marking it ready for review starts the loop.
 - An approval covers one commit. It replaces the `done=true` marker and the wait after
   approval.
 - Blocking findings are inline review threads that only the reviewer resolves.
 - The author shows evidence that the change works, and the reviewer reruns it.
 - Both sides check CI.
 - The reviewer can end the loop with `Verdict: user decision needed`.
-- The project decides who merges.
+- The author merges without asking you if the project's instructions allow it. In 1.x it
+  always asked first.
 - The commands work in Claude cloud sessions.
 
 ### 1.1.1 (2026-11-23)
