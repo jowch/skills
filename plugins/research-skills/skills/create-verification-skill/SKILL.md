@@ -1,6 +1,6 @@
 ---
 name: create-verification-skill
-description: "Write or update a project's own verification skill: how to run its analyses or features, and what each should show if it is correct. Use when the user asks to set up verification for a project, or after an analysis or feature is added, removed, or changed. Also /create-verification-skill."
+description: "Write or update a project's own verification skill: how to run its analyses or features, and what each should show if it is correct. Use when the user asks to set up verification for a project, or when a project that has a verification skill adds, removes, or renames an analysis or feature, or changes how one runs. Also /create-verification-skill."
 ---
 
 # Create a verification skill
