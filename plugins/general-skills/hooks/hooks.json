@@ -1,5 +1,5 @@
 {
-  "description": "Gives Claude Opus 5 extra writing guidance. Other models get nothing.",
+  "description": "Gives Claude Opus 5 extra writing guidance.",
   "hooks": {
     "SessionStart": [
       {
