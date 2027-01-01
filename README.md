@@ -30,16 +30,8 @@ With the `skills` CLI, name the skills you want:
 npx skills add jowch/skills --skill unslop
 ```
 
-### Upgrading
-
-- `research-skills` 0.1.0 also held the skills that are now in `general-skills`.
-  Install `general-skills` to keep them.
-- `research-skills` 0.3.0 removes `maintain-verification-skill`.
-  `create-verification-skill` now also updates an existing verification skill.
-- `review-skills` used to live in [jowch/review-skills](https://github.com/jowch/review-skills).
-  Uninstall `review-skills@review-skills` and install `review-skills@jowch-skills`.
-  If a project's instructions link to the old `coordinate-pr-review` file, use the link
-  under [Setup](#setup).
+[`CHANGELOG.md`](CHANGELOG.md) lists what changed in each version, including what to do
+when a skill moves or is removed.
 
 ## general-skills
 
