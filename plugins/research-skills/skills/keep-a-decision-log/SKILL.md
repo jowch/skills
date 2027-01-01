@@ -11,8 +11,8 @@ Record each decision as one row in `decisions.tsv`, in the work directory. Commi
 
 Log a decision when someone could later ask why you made it: a method chosen over another, data excluded, a threshold set, a result checked, a change to the question, or an approach abandoned. Skip routine actions.
 
-- Write each cell as one plain line.
-- For evidence, give a path, a commit, or a link. Don't explain it there.
+- Write each cell as one line, in plain words.
+- For evidence, give a path, a commit, or a link. Don't explain it there. Prefer the output of a committed script to a one-off made by hand.
 - For the result, give the outcome, or "open" if there isn't one yet.
 - Never edit or delete a row. When a decision was wrong, add a new row that says so.
 

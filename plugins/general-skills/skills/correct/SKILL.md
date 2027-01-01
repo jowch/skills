@@ -5,7 +5,7 @@ description: "Find the mistakes agents keep repeating in this project and make e
 
 # Correct
 
-Fix the mistake, then change the project so that the next agent can't repeat it. Assume that the next agent sees only the files it opened and copies the nearest example.
+Fix the mistake, then change the project so that the next agent can't repeat it. Assume that the next agent sees only the files it opened and copies the nearest example. A change that looks right from one file should be right for the whole project.
 
 ## Check the correction first
 
@@ -19,13 +19,13 @@ Limit each rule to what the evidence shows, not to the words of the remark. "Don
 
 ## Prevent the mistake
 
-Do this when the mistake has happened before, or when the user asks you to look for repeated mistakes. Look for earlier cases in the commits, reverts, review comments, `decisions.tsv`, and `CLAUDE.md`. Use the first option that works:
+Do this when the mistake has happened before, or when the user asks you to look for repeated mistakes. Look for earlier cases in the commits, reverts, review comments, `decisions.tsv`, and `CLAUDE.md`. Fix the most frequent mistakes first. For each one, use the first option that works:
 
 1. **Change the structure.** Keep each parameter, sample sheet, and dataset loader in one place. Delete old scripts and notebooks that an agent would copy.
-2. **Make the pipeline stop** on the bad value, with an error that names what to use instead.
+2. **Make the bad value fail.** Use a type it can't fit, or a check that stops the run with an error that names what to use instead.
 3. **Add a test** on a small input with a known answer.
-4. **Write a rule in `CLAUDE.md`** only when none of the above can enforce it. An agent can skip a written rule. Delete the rule once a check enforces it.
+4. **Write a rule in `CLAUDE.md`** only when none of the above can enforce it. An agent can skip a written rule. If a mistake happened despite a written rule, use one of the options above. Delete the rule once a check enforces it.
 
-Confirm that each new check fails on the past mistake.
+Confirm that each new check fails on the past mistake. Make it run every time the pipeline runs, and in CI if the project has it.
 
-**Reply:** what you changed and which option you used. Name any correction you disagreed with, and give the evidence.
+**Reply:** what you changed and which option you used, and why the earlier ones didn't work. Name any correction you disagreed with, and give the evidence.
