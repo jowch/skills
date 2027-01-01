@@ -45,6 +45,15 @@ when a skill moves or is removed.
 | [`show-proof`](plugins/general-skills/skills/show-proof/SKILL.md) | Prove that a result or feature is correct with plots, screenshots, video or output the user can look at. |
 | [`correct`](plugins/general-skills/skills/correct/SKILL.md) | Verify a correction, then turn a repeated mistake into a check instead of more documentation. |
 
+The plugin also gives Claude Opus 5 [writing guidance](plugins/general-skills/hooks/opus-5-writing.md)
+when a session starts on that model or switches to it. Switching needs Claude Code
+2.1.251 or later. If Claude Code switches by itself after a safeguard stops another
+model, the guidance starts with your next message, not with the reply it retries.
+
+Claude Code doesn't always tell the plugin which model is running. Then the guidance
+loads anyway, and its first line tells other models to ignore it. The `skills` CLI
+doesn't install this part.
+
 ## research-skills
 
 | Skill | What it does |
